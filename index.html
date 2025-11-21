@@ -1,0 +1,4420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ultimate Anime Fighter 2D</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #111;
+            color: white;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+        #orientation-message {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            z-index: 1000;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+        #orientation-message h2 {
+            color: #FFD700;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        #orientation-message p {
+            font-size: 18px;
+            margin-bottom: 30px;
+        }
+        #orientation-message .rotate-icon {
+            width: 60px;
+            height: 60px;
+            margin-bottom: 30px;
+            animation: rotate 2s infinite;
+        }
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(90deg); }
+        }
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background-color: #222;
+        }
+        #titleScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        .title {
+            color: #FFD700;
+            font-size: 48px;
+            text-shadow: 3px 3px 6px #000, 0 0 20px #FFD700;
+            margin-bottom: 30px;
+            font-weight: bold;
+            animation: titleGlow 2s ease-in-out infinite alternate;
+        }
+        @keyframes titleGlow {
+            from { text-shadow: 3px 3px 6px #000, 0 0 20px #FFD700; }
+            to { text-shadow: 3px 3px 6px #000, 0 0 30px #FFD700, 0 0 40px #FFA500; }
+        }
+        .menu-btn {
+            padding: 12px 24px;
+            margin: 8px;
+            font-size: 18px;
+            background: linear-gradient(145deg, #444, #222);
+            color: white;
+            border: 2px solid #FFD700;
+            border-radius: 8px;
+            cursor: pointer;
+            min-width: 200px;
+            text-align: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .menu-btn:hover {
+            background: linear-gradient(145deg, #555, #333);
+            box-shadow: 0 6px 12px rgba(255,215,0,0.3);
+            transform: translateY(-2px);
+        }
+        .menu-btn:active {
+            transform: scale(0.98);
+        }
+        #characterSelect {
+            display: none;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            width: 100%;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .character-option {
+            margin: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 140px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.3);
+        }
+        .character-option:hover {
+            transform: scale(1.05);
+            background: rgba(255,215,0,0.1);
+        }
+        .character-option:active {
+            transform: scale(0.95);
+        }
+        .character-preview {
+            width: 120px;
+            height: 160px;
+            border: 3px solid transparent;
+            margin-bottom: 10px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-color: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .character-logo {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            width: 35px;
+            height: 35px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border-radius: 50%;
+            background-color: rgba(0,0,0,0.7);
+            border: 2px solid #FFD700;
+        }
+        .character-option.selected .character-preview {
+            border-color: #FFD700;
+            box-shadow: 0 0 20px #FFD700, 0 0 30px rgba(255,215,0,0.5);
+            animation: selectedPulse 1.5s ease-in-out infinite alternate;
+        }
+        @keyframes selectedPulse {
+            from { box-shadow: 0 0 20px #FFD700, 0 0 30px rgba(255,215,0,0.5); }
+            to { box-shadow: 0 0 25px #FFD700, 0 0 40px rgba(255,215,0,0.7); }
+        }
+        .character-name {
+            font-weight: bold;
+            font-size: 16px;
+            color: #FFD700;
+            text-shadow: 1px 1px 2px #000;
+        }
+        #gameUI {
+            position: absolute;
+            top: 10px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+        .player-ui {
+            width: 45%;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        #right-player-ui {
+            flex-direction: row-reverse;
+        }
+        .bars-container {
+            flex-grow: 1;
+        }
+        .health-bar {
+            height: 45px;
+            width: 100%;
+            background: rgba(0,0,0,0.7);
+            border: 3px solid #111;
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.5);
+        }
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(to right, #00FF00, #FFFF00, #FF0000);
+            transition: width 0.3s;
+        }
+        .special-bar {
+            height: 18px;
+            width: 100%;
+            background: rgba(0,0,0,0.7);
+            margin-top: 5px;
+            border-radius: 5px;
+            border: 2px solid #111;
+            overflow: hidden;
+        }
+        .special-fill {
+            height: 100%;
+            background: linear-gradient(to right, #0000FF, #00FFFF);
+            transition: width 0.3s;
+        }
+        .timer {
+            font-size: 28px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 2px 2px 4px #000;
+            background: rgba(0,0,0,0.7);
+            padding: 5px 15px;
+            border-radius: 10px;
+            border: 2px solid #FFD700;
+        }
+        .player-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px #000;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+        .mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 15px;
+            width: 100%;
+            justify-content: space-between;
+            padding: 0 30px;
+            box-sizing: border-box;
+            z-index: 50;
+            align-items: flex-end;
+        }
+        .mobile-dpad {
+            display: flex;
+            gap: 15px;
+        }
+        .mobile-actions-right {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .middle-actions, .bottom-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .mobile-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-user-select: none;
+            border: 3px solid rgba(255,255,255,0.4);
+            touch-action: manipulation;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .mobile-btn img {
+            width: 65%;
+            height: 65%;
+            filter: drop-shadow(1px 1px 2px black);
+        }
+        .mobile-btn:active {
+            background: rgba(255,255,255,0.3);
+            transform: scale(0.95);
+        }
+        #mobileDash {
+            width: 75px;
+            height: 75px;
+            background-color: rgba(200, 40, 40, 0.8);
+            border-color: rgba(255, 100, 100, 0.9);
+        }
+        #mobileAura {
+            background-color: rgba(40, 120, 220, 0.8);
+            border-color: rgba(100, 180, 255, 0.9);
+        }
+        #mobileBlock {
+            background-color: rgba(130, 130, 130, 0.8);
+            border-color: rgba(200, 200, 200, 0.9);
+        }
+        #mobilePunch, #mobileKick, #mobileJump {
+            background-color: rgba(230, 160, 30, 0.8);
+            border-color: rgba(255, 200, 80, 0.9);
+        }
+        .mobile-dpad .mobile-btn {
+            background-color: rgba(230, 160, 30, 0.8);
+            border-color: rgba(255, 200, 80, 0.9);
+            width: 65px;
+            height: 65px;
+        }
+        .hit-spark {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle, yellow, orange, red);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: spark 0.3s ease-out;
+            z-index: 5;
+        }
+        @keyframes spark {
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        #moveList {
+            display: none;
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            right: 20px;
+            bottom: 100px;
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 20px;
+            overflow: auto;
+            z-index: 200;
+            border-radius: 15px;
+            border: 3px solid #FFD700;
+            box-shadow: 0 0 20px rgba(255,215,0,0.3);
+        }
+        .move-icon {
+            height: 1.5em;
+            vertical-align: middle;
+            margin: 0 2px;
+        }
+        #closeMoveList {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #FF0000;
+            border: none;
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        #backButton {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            padding: 12px 18px;
+            background: linear-gradient(145deg, #FF4444, #CC0000);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            z-index: 201;
+            display: none;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        #backButton:active {
+            transform: scale(0.95);
+        }
+        #startButton {
+            margin-top: 20px;
+            padding: 15px 30px;
+            font-size: 20px;
+            background: linear-gradient(145deg, #4CAF50, #2E7D32);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            min-width: 220px;
+            text-align: center;
+            display: none;
+            font-weight: bold;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        #startButton:hover {
+            background: linear-gradient(145deg, #5CBF60, #388E3C);
+            transform: translateY(-2px);
+        }
+        #startButton:active {
+            transform: scale(0.98);
+        }
+        #settings {
+            display: none;
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            right: 20px;
+            bottom: 100px;
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 20px;
+            overflow: auto;
+            z-index: 200;
+            border-radius: 15px;
+            border: 3px solid #FFD700;
+            box-shadow: 0 0 20px rgba(255,215,0,0.3);
+        }
+        .settings-section {
+            margin-bottom: 25px;
+        }
+        .settings-title {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #FFD700;
+            border-bottom: 2px solid #444;
+            padding-bottom: 8px;
+        }
+        .settings-option {
+            margin-bottom: 15px;
+        }
+        .settings-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+        .settings-input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #333;
+            color: white;
+            border: 2px solid #555;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .settings-btn {
+            padding: 12px 24px;
+            background: linear-gradient(145deg, #4CAF50, #2E7D32);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-right: 10px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .settings-btn:active {
+            transform: scale(0.98);
+        }
+        #gameOverScreen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 300;
+            text-align: center;
+        }
+        #gameOverText {
+            font-size: 48px;
+            color: #FFD700;
+            margin-bottom: 30px;
+            text-shadow: 3px 3px 6px #000;
+            animation: pulse 1.5s infinite;
+            font-weight: bold;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        #gameOverMessage {
+            font-size: 24px;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px #000;
+        }
+        #gameOverButton {
+            padding: 15px 30px;
+            font-size: 20px;
+            background: linear-gradient(145deg, #4CAF50, #2E7D32);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            min-width: 200px;
+            text-align: center;
+            font-weight: bold;
+        }
+        #gameOverButton:active {
+            transform: scale(0.98);
+        }
+        #victoryEffect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 250;
+            display: none;
+        }
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            opacity: 0;
+            animation: confettiFall 3s ease-in forwards;
+        }
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(-100px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+        #defeatEffect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 250;
+            display: none;
+            background: radial-gradient(circle, rgba(255,0,0,0.2) 0%, rgba(0,0,0,0) 70%);
+            animation: defeatPulse 2s infinite;
+        }
+        @keyframes defeatPulse {
+            0% { opacity: 0.3; }
+            50% { opacity: 0.7; }
+            100% { opacity: 0.3; }
+        }
+        @media (max-width: 800px) {
+            .title {
+                font-size: 36px;
+                margin-bottom: 20px;
+            }
+            .menu-btn {
+                padding: 10px 20px;
+                font-size: 16px;
+                min-width: 180px;
+            }
+            .character-option {
+                width: 110px;
+                margin: 10px;
+            }
+            .character-preview {
+                width: 90px;
+                height: 130px;
+            }
+            .character-logo {
+                width: 28px;
+                height: 28px;
+            }
+            .player-ui {
+                width: 40%;
+            }
+            .timer {
+                font-size: 22px;
+            }
+            .mobile-controls {
+                display: flex;
+            }
+            #backButton {
+                font-size: 14px;
+                padding: 10px 15px;
+            }
+            #startButton {
+                font-size: 18px;
+                padding: 12px 24px;
+                min-width: 200px;
+            }
+            #gameOverText {
+                font-size: 36px;
+            }
+            #gameOverMessage {
+                font-size: 20px;
+            }
+            #gameOverButton {
+                font-size: 18px;
+                padding: 12px 24px;
+            }
+        }
+        @media (max-width: 500px) {
+            .title {
+                font-size: 28px;
+            }
+            .menu-btn {
+                padding: 8px 16px;
+                font-size: 14px;
+                min-width: 160px;
+            }
+            .character-option {
+                width: 85px;
+                margin: 8px;
+            }
+            .character-preview {
+                width: 70px;
+                height: 100px;
+            }
+            .character-logo {
+                width: 22px;
+                height: 22px;
+            }
+            .health-bar {
+                height: 35px;
+            }
+            .special-bar {
+                height: 14px;
+            }
+            .timer {
+                font-size: 20px;
+            }
+            .mobile-btn {
+                width: 55px;
+                height: 55px;
+            }
+            .mobile-btn img {
+                width: 60%;
+                height: 60%;
+            }
+            #mobileDash {
+                width: 65px;
+                height: 65px;
+            }
+            #backButton {
+                font-size: 12px;
+                padding: 8px 12px;
+            }
+            #startButton {
+                font-size: 16px;
+                padding: 10px 20px;
+                min-width: 180px;
+            }
+            #gameOverText {
+                font-size: 28px;
+            }
+            #gameOverMessage {
+                font-size: 18px;
+            }
+            #gameOverButton {
+                font-size: 16px;
+                padding: 10px 20px;
+            }
+        }
+        @media (orientation: portrait) {
+            #gameContainer {
+                display: none;
+            }
+            #orientation-message {
+                display: flex;
+            }
+        }
+        @media (orientation: landscape) {
+            #orientation-message {
+                display: none;
+            }
+            #gameContainer {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="orientation-message">
+        <img class="rotate-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z'/%3E%3C/svg%3E" alt="Rotate device icon">
+        <h2>Please rotate your device</h2>
+        <p>This game is designed to be played in landscape mode.</p>
+        <p>Turn your phone sideways for the best experience.</p>
+    </div>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="victoryEffect"></div>
+        <div id="defeatEffect"></div>
+
+        <!-- NEW: Custom Multiplayer Modal for better UX -->
+        <div id="multiplayerModal" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 500; flex-direction: column; justify-content: center; align-items: center;">
+            <div style="background: #333; color: white; padding: 25px; border-radius: 10px; border: 3px solid #FFD700; text-align: center; max-width: 90%;">
+                <h3 id="modalTitle" style="margin-bottom: 15px; color: #FFD700;"></h3>
+                <p id="modalMessage" style="margin-bottom: 20px;"></p>
+                <div id="modalContent"></div>
+                <button id="modalOkBtn" class="menu-btn" style="margin-top: 15px;">OK</button>
+            </div>
+        </div>
+        <!-- END NEW: Custom Multiplayer Modal -->
+        
+        <div id="gameUI">
+            <div class="player-ui" id="left-player-ui">
+                <div class="bars-container">
+                    <div id="playerHealth" class="health-bar">
+                        <div class="health-fill" style="width: 100%"></div>
+                    </div>
+                    <div id="playerSpecial" class="special-bar">
+                        <div class="special-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div id="playerName" class="player-name">NARUTO</div>
+            </div>
+            
+            <div id="gameTimer" class="timer">99</div>
+            
+            <div class="player-ui" id="right-player-ui">
+                <div class="bars-container">
+                    <div id="enemyHealth" class="health-bar">
+                        <div class="health-fill" style="width: 100%"></div>
+                    </div>
+                    <div id="enemySpecial" class="special-bar">
+                        <div class="special-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div id="enemyName" class="player-name">ENEMY</div>
+            </div>
+        </div>
+        
+        <div class="mobile-controls">
+            <div class="mobile-dpad">
+                <div class="mobile-btn" id="mobileLeft"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z'/%3E%3C/svg%3E" alt="Left"></div>
+                <div class="mobile-btn" id="mobileRight"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'/%3E%3C/svg%3E" alt="Right"></div>
+            </div>
+            <div class="mobile-actions-right">
+                 <div class="top-action">
+                    <div class="mobile-btn" id="mobileDash"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2,11 C6,11 8,7 12,7 C16,7 18,11 22,11' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M3,15 C7,15 9,12 13,12 C17,12 19,15 21,15' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" alt="Dash"></div>
+                </div>
+                <div class="middle-actions">
+                    <div class="mobile-btn" id="mobileAura"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.34.96.53 2.06.53 3.16 0 3.31-2.69 6-6 6z'/%3E%3C/svg%3E" alt="Aura"></div>
+                    <div class="mobile-btn" id="mobileBlock"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z'/%3E%3C/svg%3E" alt="Block"></div>
+                </div>
+                <div class="bottom-actions">
+                    <div class="mobile-btn" id="mobilePunch"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M17.5 4.5c-1.93 0-3.5 1.57-3.5 3.5 0 .5.11.97.31 1.41L12 11.5v6.5H9.5v-4.25c0-1.52-1.07-2.82-2.5-3.16-1.54-.36-3-.05-4.14 1.09L2 12.5V20h7.5v-3.33c0-1.47 1.2-2.67 2.67-2.67H13l2.8-2.8c.44.2.91.31 1.41.31 1.93 0 3.5-1.57 3.5-3.5S19.43 4.5 17.5 4.5z'/%3E%3C/svg%3E" alt="Punch"></div>
+                    <div class="mobile-btn" id="mobileKick"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M21.6 13.2c-.76 1.75-2.25 3.32-4.13 3.25-1.29-.05-2.39-1.2-2.47-2.47-.05-.88.29-1.63.81-2.2l4.58-4.58c.15-.15.22-.35.22-.55V6h-3.34c-.26 0-.5.1-.7.29l-4.5 4.5c-.56.56-.86 1.32-.86 2.12v4.5H5.8c-1.01 0-1.8 1-1.8 2.2 0 1.2 1 2 2.2 2h13.2c1.2 0 2-.8 2-2 0-1.33-.79-2.2-1.6-2.8zM4 2v5H2V2h2zm5 0v5H7V2h2zm5 0v5h-2V2h2z'/%3E%3C/svg%3E" alt="Kick"></div>
+                    <div class="mobile-btn" id="mobileJump"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z'/%3E%3C/svg%3E" alt="Jump"></div>
+                </div>
+            </div>
+        </div>
+        
+        <button id="backButton">BACK</button>
+        
+        <div id="titleScreen">
+            <h1 class="title">ULTIMATE ANIME FIGHTER</h1>
+            <div id="mainMenu">
+                <button class="menu-btn" id="startGameBtn">START GAME</button>
+                <button class="menu-btn" id="multiplayerBtn">MULTIPLAYER</button>
+                <button class="menu-btn" id="trainingBtn">TRAINING MODE</button>
+                <button class="menu-btn" id="moveListBtn">MOVE LIST</button>
+                <button class="menu-btn" id="settingsBtn">SETTINGS</button>
+            </div>
+            
+            <div id="characterSelect">
+                <!-- Naruto -->
+                <div class="character-option" data-character="naruto">
+                    <div class="character-preview" style="background: linear-gradient(135deg, #FF8C00, #FFA500); background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 160\"><defs><radialGradient id=\"narutoGrad\" cx=\"50%\" cy=\"30%\"><stop offset=\"0%\" stop-color=\"%23FFFF99\"/><stop offset=\"100%\" stop-color=\"%23FFD700\"/></radialGradient></defs><rect x=\"35\" y=\"60\" width=\"50\" height=\"80\" fill=\"%23FF8C00\" rx=\"5\"/><rect x=\"30\" y=\"55\" width=\"60\" height=\"15\" fill=\"%234169E1\" rx=\"3\"/><circle cx=\"60\" cy=\"35\" r=\"22\" fill=\"url(%23narutoGrad)\"/><path d=\"M45,25 Q50,15 55,20 Q65,18 70,25 Q65,35 60,30 Q55,35 50,30 Q45,35 40,25 Q45,18 50,20 Q50,15 55,20\" fill=\"%23FFD700\"/><rect x=\"42\" y=\"40\" width=\"36\" height=\"8\" fill=\"%234169E1\" rx=\"2\"/><path d=\"M58,44 L62,44 L60,48 Z\" fill=\"%23C0C0C0\"/><circle cx=\"55\" cy=\"32\" r=\"2\" fill=\"%23000000\"/><circle cx=\"65\" cy=\"32\" r=\"2\" fill=\"%23000000\"/><path d=\"M60,50 Q65,55 55,50\" stroke=\"%23000000\" stroke-width=\"1\" fill=\"none\"/><rect x=\"40\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23FF4500\" rx=\"2\"/><rect x=\"68\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23FF4500\" rx=\"2\"/><path d=\"M50,70 Q45,75 50,80 Q55,75 50,70\" fill=\"%23000000\"/></svg>')">
+                        <div class="character-logo" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"%23FF8C00\" stroke=\"%23FFD700\" stroke-width=\"3\"/><path d=\"M50,15 L65,35 L85,35 L70,50 L75,75 L50,60 L25,75 L30,50 L15,35 L35,35 Z\" fill=\"%23FFD700\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"%23FF4500\"/></svg>')"></div>
+                    </div>
+                    <div class="character-name">Naruto</div>
+                </div>
+                
+                <!-- Goku -->
+                <div class="character-option" data-character="goku">
+                    <div class="character-preview" style="background: linear-gradient(135deg, #FF8C00, #FF6347); background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 160\"><rect x=\"35\" y=\"60\" width=\"50\" height=\"80\" fill=\"%23FF8C00\" rx=\"5\"/><rect x=\"30\" y=\"55\" width=\"60\" height=\"15\" fill=\"%234169E1\" rx=\"3\"/><path d=\"M60,5 L40,30 L45,20 L55,30 L65,20 L70,30 L80,30 L60,5\" fill=\"%23000000\"/><circle cx=\"60\" cy=\"35\" r=\"22\" fill=\"%23FFDBAC\"/><circle cx=\"55\" cy=\"30\" r=\"2\" fill=\"%23000000\"/><circle cx=\"65\" cy=\"30\" r=\"2\" fill=\"%23000000\"/><path d=\"M60,45 Q65,50 55,45\" stroke=\"%23000000\" stroke-width=\"1\" fill=\"none\"/><rect x=\"40\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23CD5C5C\" rx=\"2\"/><rect x=\"68\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23CD5C5C\" rx=\"2\"/><path d=\"M50,70 Q45,75 50,80 Q55,75 50,70\" fill=\"%23000000\"/><circle cx=\"45\" cy=\"65\" r=\"3\" fill=\"%23FFD700\"/><circle cx=\"75\" cy=\"65\" r=\"3\" fill=\"%23FFD700\"/></svg>')">
+                        <div class="character-logo" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"%23FF8C00\" stroke=\"%23FFD700\" stroke-width=\"3\"/><text x=\"50\" y=\"65\" font-family=\"serif\" font-size=\"40\" text-anchor=\"middle\" fill=\"%23FFFFFF\" font-weight=\"bold\">亀</text></svg>')"></div>
+                    </div>
+                    <div class="character-name">Goku</div>
+                </div>
+                
+                <!-- Itachi -->
+                <div class="character-option" data-character="itachi">
+                    <div class="character-preview" style="background: linear-gradient(135deg, #333333, #800000); background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 160\"><rect x=\"35\" y=\"60\" width=\"50\" height=\"80\" fill=\"%23333333\" rx=\"5\"/><path d=\"M30,60 L90,60 L85,50 L35,50 Z\" fill=\"%23880000\"/><path d=\"M60,20 L40,45 L80,45 Z\" fill=\"%23000000\"/><circle cx=\"60\" cy=\"38\" r=\"22\" fill=\"%23FFDBAC\"/><circle cx=\"55\" cy=\"33\" r=\"4\" fill=\"%23FF0000\"/><circle cx=\"65\" cy=\"33\" r=\"4\" fill=\"%23FF0000\"/><path d=\"M55,33 A3 3 0 0 1 55 32 L56 32 M65,33 A3 3 0 0 1 65 32 L66 32\" stroke=\"%23000000\" stroke-width=\"0.8\"/><circle cx=\"55\" cy=\"33\" r=\"1\" fill=\"%23000000\"/><circle cx=\"65\" cy=\"33\" r=\"1\" fill=\"%23000000\"/><path d=\"M60,50 Q65,55 55,50\" stroke=\"%23000000\" stroke-width=\"1\" fill=\"none\"/><rect x=\"40\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23111111\" rx=\"2\"/><rect x=\"68\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23111111\" rx=\"2\"/><path d=\"M45,25 Q60,15 75,25 Q70,35 60,30 Q50,35 45,25\" fill=\"%23000000\"/></svg>')">
+                        <div class="character-logo" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"%23000000\" stroke=\"%23FF0000\" stroke-width=\"3\"/><path d=\"M50,15 L65,35 L85,35 L70,50 L75,75 L50,60 L25,75 L30,50 L15,35 L35,35 Z\" fill=\"%23FF0000\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"%23FFFFFF\"/><path d=\"M45,45 L55,45 L55,55 L45,55 Z\" fill=\"%23000000\"/></svg>')"></div>
+                    </div>
+                    <div class="character-name">Itachi</div>
+                </div>
+                
+                <!-- Saitama -->
+                <div class="character-option" data-character="saitama">
+                    <div class="character-preview" style="background: linear-gradient(135deg, #FFD700, #FFA500); background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 160\"><rect x=\"35\" y=\"60\" width=\"50\" height=\"80\" fill=\"%23FFD700\" rx=\"5\"/><rect x=\"20\" y=\"25\" width=\"80\" height=\"35\" fill=\"%23DC143C\" rx=\"5\"/><circle cx=\"60\" cy=\"38\" r=\"22\" fill=\"%23FFDBAC\"/><path d=\"M60,50 Q65,55 55,50\" stroke=\"%23000000\" stroke-width=\"1\" fill=\"none\"/><circle cx=\"55\" cy=\"33\" r=\"2\" fill=\"%23000000\"/><circle cx=\"65\" cy=\"33\" r=\"2\" fill=\"%23000000\"/><rect x=\"40\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23DC143C\" rx=\"2\"/><rect x=\"68\" y=\"140\" width=\"12\" height=\"20\" fill=\"%23DC143C\" rx=\"2\"/><path d=\"M50,70 Q45,75 50,80 Q55,75 50,70\" fill=\"%23000000\"/><rect x=\"25\" y=\"80\" width=\"70\" height=\"15\" fill=\"%23000000\" rx=\"2\"/></svg>')">
+                        <div class="character-logo" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"%23FFD700\" stroke=\"%23DC143C\" stroke-width=\"3\"/><circle cx=\"50\" cy=\"50\" r=\"35\" fill=\"%23FFDBAC\"/><circle cx=\"50\" cy=\"50\" r=\"25\" fill=\"%23FFD700\"/><path d=\"M40,40 C45,35 55,35 60,40 C65,45 65,55 60,60 C55,65 45,65 40,60 C35,55 35,45 40,40 Z\" fill=\"%23DC143C\"/></svg>')"></div>
+                    </div>
+                    <div class="character-name">Saitama</div>
+                </div>
+                
+                <button id="startButton">START BATTLE</button>
+            </div>
+        </div>
+        
+        <div id="moveList">
+            <h2>MOVE LIST</h2>
+            <div id="characterMoves"></div>
+            <button id="closeMoveList">×</button>
+        </div>
+        
+        <div id="settings">
+            <h2>SETTINGS</h2>
+            <div class="settings-section">
+                <div class="settings-title">Controls</div>
+                <div class="settings-option">
+                    <label class="settings-label">Button Size:</label>
+                    <select id="buttonSize" class="settings-input">
+                        <option value="small">Small</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="large">Large</option>
+                    </select>
+                </div>
+                <div class="settings-option">
+                    <label class="settings-label">Mobile Controls:</label>
+                    <select id="mobileControls" class="settings-input">
+                        <option value="show">Show</option>
+                        <option value="hide">Hide</option>
+                    </select>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="settings-title">Game Difficulty</div>
+                <div class="settings-option">
+                    <label class="settings-label">Difficulty Level:</label>
+                    <select id="difficulty" class="settings-input">
+                        <option value="easy">Easy</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="hard">Hard</option>
+                        <option value="impossible">Impossible</option>
+                        <option value="extreme">Extreme</option>
+                    </select>
+                </div>
+            </div>
+            <button class="settings-btn" id="saveSettings">Save Settings</button>
+            <button class="settings-btn" id="closeSettings">Cancel</button>
+        </div>
+        
+        <div id="gameOverScreen">
+            <div id="gameOverText"></div>
+            <div id="gameOverMessage"></div>
+            <button id="gameOverButton">BACK TO MENU</button>
+        </div>
+    </div>
+    
+    <script>
+        // Check orientation on load and resize
+        function checkOrientation() {
+            if (window.innerHeight > window.innerWidth) {
+                document.getElementById('orientation-message').style.display = 'flex';
+                document.getElementById('gameContainer').style.display = 'none';
+            } else {
+                document.getElementById('orientation-message').style.display = 'none';
+                document.getElementById('gameContainer').style.display = 'block';
+            }
+        }
+        
+        window.addEventListener('load', checkOrientation);
+        window.addEventListener('resize', checkOrientation);
+        
+        // ====================================================================
+        // === FIREBASE MULTIPLAYER CODE SPACE (Updated Config) ===
+        // ====================================================================
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyDSBJM92y0ogoDO7A235MkFiaLDst5q9gI",
+            authDomain: "d-fighting-a4eae.firebaseapp.com",
+            databaseURL: "https://d-fighting-a4eae-default-rtdb.firebaseio.com",
+            projectId: "d-fighting-a4eae",
+            storageBucket: "d-fighting-a4eae.firebasestorage.app",
+            messagingSenderId: "777916024253",
+            appId: "1:777916024253:web:f21b25bf97d4834ad3bed4",
+            measurementId: "G-YBNN2XF50C"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // ====================================================================
+        // === END FIREBASE MULTIPLAYER CODE SPACE ===
+        // ====================================================================
+        
+        // Game constants
+        const GAME_WIDTH = window.innerWidth;
+        const GAME_HEIGHT = window.innerHeight;
+        const GROUND_HEIGHT = Math.max(Math.floor(GAME_HEIGHT * 0.25), 160);
+        const ROUND_TIME = 99;
+        const MAX_ROUNDS = 3;
+        
+        // Game elements
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = GAME_WIDTH;
+        canvas.height = GAME_HEIGHT;
+        const gameContainer = document.getElementById('gameContainer');
+        
+        // UI elements
+        const titleScreen = document.getElementById('titleScreen');
+        const characterSelect = document.getElementById('characterSelect');
+        const moveList = document.getElementById('moveList');
+        const settingsScreen = document.getElementById('settings');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const gameOverText = document.getElementById('gameOverText');
+        const gameOverMessage = document.getElementById('gameOverMessage');
+        const gameOverButton = document.getElementById('gameOverButton');
+        const victoryEffect = document.getElementById('victoryEffect');
+        const defeatEffect = document.getElementById('defeatEffect');
+        
+        const playerHealthBar = document.getElementById('playerHealth').querySelector('.health-fill');
+        const enemyHealthBar = document.getElementById('enemyHealth').querySelector('.health-fill');
+        const playerSpecialBar = document.getElementById('playerSpecial').querySelector('.special-fill');
+        const enemySpecialBar = document.getElementById('enemySpecial').querySelector('.special-fill');
+        const gameTimer = document.getElementById('gameTimer');
+        const playerName = document.getElementById('playerName');
+        const enemyName = document.getElementById('enemyName');
+        const backButton = document.getElementById('backButton');
+        const startButton = document.getElementById('startButton');
+
+        // NEW: Modal elements
+        const multiplayerModal = document.getElementById('multiplayerModal');
+        
+        // Buttons
+        const startGameBtn = document.getElementById('startGameBtn');
+        const trainingBtn = document.getElementById('trainingBtn');
+        const moveListBtn = document.getElementById('moveListBtn');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const multiplayerBtn = document.getElementById('multiplayerBtn');
+        const closeMoveListBtn = document.getElementById('closeMoveList');
+        const saveSettingsBtn = document.getElementById('saveSettings');
+        const closeSettingsBtn = document.getElementById('closeSettings');
+        
+        // Settings elements
+        const buttonSizeSelect = document.getElementById('buttonSize');
+        const mobileControlsSelect = document.getElementById('mobileControls');
+        const difficultySelect = document.getElementById('difficulty');
+        
+        // Mobile controls
+        const mobileLeft = document.getElementById('mobileLeft');
+        const mobileRight = document.getElementById('mobileRight');
+        const mobilePunch = document.getElementById('mobilePunch');
+        const mobileKick = document.getElementById('mobileKick');
+        const mobileBlock = document.getElementById('mobileBlock');
+        const mobileDash = document.getElementById('mobileDash');
+        const mobileAura = document.getElementById('mobileAura');
+        const mobileJump = document.getElementById('mobileJump');
+
+        // SVG Icon strings for the Move List
+        const iconHTML = {
+            left: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z'/%3E%3C/svg%3E" alt='Left'>`,
+            right: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'/%3E%3C/svg%3E" alt='Right'>`,
+            up: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z'/%3E%3C/svg%3E" alt='Up'>`,
+            punch: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M17.5 4.5c-1.93 0-3.5 1.57-3.5 3.5 0 .5.11.97.31 1.41L12 11.5v6.5H9.5v-4.25c0-1.52-1.07-2.82-2.5-3.16-1.54-.36-3-.05-4.14 1.09L2 12.5V20h7.5v-3.33c0-1.47 1.2-2.67 2.67-2.67H13l2.8-2.8c.44.2.91.31 1.41.31 1.93 0 3.5-1.57 3.5-3.5S19.43 4.5 17.5 4.5z'/%3E%3C/svg%3E" alt='Punch'>`,
+            kick: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M21.6 13.2c-.76 1.75-2.25 3.32-4.13 3.25-1.29-.05-2.39-1.2-2.47-2.47-.05-.88.29-1.63.81-2.2l4.58-4.58c.15-.15.22-.35.22-.55V6h-3.34c-.26 0-.5.1-.7.29l-4.5 4.5c-.56.56-.86 1.32-.86 2.12v4.5H5.8c-1.01 0-1.8 1-1.8 2.2 0 1.2 1 2 2.2 2h13.2c1.2 0 2-.8 2-2 0-1.33-.79-2.2-1.6-2.8zM4 2v5H2V2h2zm5 0v5H7V2h2zm5 0v5h-2V2h2z'/%3E%3C/svg%3E" alt='Kick'>`,
+            shield: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z'/%3E%3C/svg%3E" alt='Block'>`,
+            fire: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.34.96.53 2.06.53 3.16 0 3.31-2.69 6-6 6z'/%3E%3C/svg%3E" alt='Aura'>`,
+            dash: `<img class="move-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2,11 C6,11 8,7 12,7 C16,7 18,11 22,11' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M3,15 C7,15 9,12 13,12 C17,12 19,15 21,15' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" alt='Dash'>`,
+        };
+
+        // NEW: Custom Modal Function
+        function showModal(title, message, gameId = null) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').innerHTML = message;
+            const modalContent = document.getElementById('modalContent');
+            modalContent.innerHTML = '';
+            
+            if (gameId) {
+                // Add the ID display and Copy button
+                modalContent.innerHTML = `
+                    <div style="padding: 10px; background: #111; border-radius: 5px; margin-bottom: 15px; font-size: 18px; font-weight: bold; overflow-wrap: break-word;">
+                        <span id="gameIdDisplay">${gameId}</span>
+                    </div>
+                    <button id="copyIdBtn" class="menu-btn" style="min-width: auto; padding: 8px 16px;">Copy ID</button>
+                    <p id="copyStatus" style="color: #4CAF50; margin-top: 10px; font-size: 14px; display: none;"></p>
+                `;
+                
+                document.getElementById('copyIdBtn').onclick = () => {
+                    navigator.clipboard.writeText(gameId).then(() => {
+                        const status = document.getElementById('copyStatus');
+                        status.textContent = 'Copied!';
+                        status.style.display = 'block';
+                        setTimeout(() => status.style.display = 'none', 1500);
+                    }).catch(err => {
+                        alert('Could not copy text: ' + err);
+                    });
+                };
+            }
+            
+            document.getElementById('modalOkBtn').onclick = () => {
+                multiplayerModal.style.display = 'none';
+            };
+            
+            multiplayerModal.style.display = 'flex';
+        }
+        // END NEW: Custom Modal Function
+        
+        // Game state
+        const GameState = {
+            currentRound: 1,
+            heroWins: 0,
+            enemyWins: 0,
+            roundTime: ROUND_TIME,
+            timerInterval: null,
+            gameStarted: false,
+            selectedCharacter: 'naruto',
+            difficulty: 'medium',
+            isTraining: false,
+            isMultiplayer: false,
+            gameId: null,
+            localPlayerKey: null,
+            remotePlayerKey: null,
+            gameRef: null,
+            screenShake: 0,
+            particles: [],
+            powerUps: [],
+            lastPowerUpTime: 0,
+            currentBackground: 0,
+            backgrounds: [
+                { name: 'Hidden Leaf Village', color: '#228B22', detailColor: '#32CD32' },
+                { name: 'Namek', color: '#4682B4', detailColor: '#87CEEB' },
+                { name: 'Uchiha Hideout', color: '#2F4F4F', detailColor: '#696969' },
+                { name: 'City Z', color: '#FFD700', detailColor: '#FFA500' },
+                { name: 'Tournament Arena', color: '#800020', detailColor: '#B22222' }
+            ],
+            settings: {
+                buttonSize: 'medium',
+                showMobileControls: true,
+                difficulty: 'medium'
+            },
+            
+            init() {
+                this.loadSettings();
+                buttonSizeSelect.value = this.settings.buttonSize;
+                mobileControlsSelect.value = this.settings.showMobileControls ? 'show' : 'hide';
+                difficultySelect.value = this.settings.difficulty;
+                this.currentRound = 1;
+                this.heroWins = 0;
+                this.enemyWins = 0;
+                this.roundTime = ROUND_TIME;
+                this.gameStarted = false;
+                this.isTraining = false;
+                this.isMultiplayer = false;
+                this.screenShake = 0;
+                this.particles = [];
+                this.powerUps = [];
+                this.lastPowerUpTime = 0;
+                this.currentBackground = Math.floor(Math.random() * this.backgrounds.length);
+                
+                // Character selection
+                const characterOptions = document.querySelectorAll('.character-option');
+                characterOptions.forEach(option => {
+                    option.addEventListener('click', () => {
+                        characterOptions.forEach(opt => opt.classList.remove('selected'));
+                        option.classList.add('selected');
+                        this.selectedCharacter = option.dataset.character;
+                    });
+                });
+                
+                characterOptions[0].classList.add('selected'); // Select Naruto by default
+                
+                // Button event listeners
+                startGameBtn.addEventListener('click', () => this.showCharacterSelect());
+                trainingBtn.addEventListener('click', () => {
+                    this.isTraining = true;
+                    this.showCharacterSelect();
+                });
+                moveListBtn.addEventListener('click', () => this.showMoveList());
+                settingsBtn.addEventListener('click', () => this.showSettings());
+                multiplayerBtn.addEventListener('click', () => this.startMultiplayer());
+                gameOverButton.addEventListener('click', () => this.returnToMenu());
+                closeMoveListBtn.addEventListener('click', () => {
+                    moveList.style.display = 'none';
+                    backButton.style.display = 'none';
+                    document.getElementById('mainMenu').style.display = 'block';
+                });
+                
+                startButton.addEventListener('click', () => this.startGame());
+                
+                backButton.addEventListener('click', () => {
+                    if (characterSelect.style.display === 'flex') {
+                        this.hideCharacterSelect();
+                    }
+                    else if (moveList.style.display === 'block' || settingsScreen.style.display === 'block') {
+                        moveList.style.display = 'none';
+                        settingsScreen.style.display = 'none';
+                        backButton.style.display = 'none';
+                        document.getElementById('mainMenu').style.display = 'block';
+                    }
+                    // FIXED: Handle returning to menu from an active game
+                    else if (this.gameStarted) {
+                        clearInterval(this.timerInterval);
+                        this.gameStarted = false;
+                        this.returnToMenu();
+                    }
+                });
+                
+                saveSettingsBtn.addEventListener('click', () => this.saveSettings());
+                closeSettingsBtn.addEventListener('click', () => {
+                    settingsScreen.style.display = 'none';
+                    backButton.style.display = 'none';
+                    document.getElementById('mainMenu').style.display = 'block';
+                });
+                
+                // Mobile controls setup
+                const setupMobileButton = (element, key) => {
+                    const handleStart = (e) => {
+                        e.preventDefault();
+                        keys[key] = true;
+                    };
+                    const handleEnd = (e) => {
+                        e.preventDefault();
+                        keys[key] = false;
+                    };
+                    
+                    element.addEventListener('touchstart', handleStart, { passive: false });
+                    element.addEventListener('touchend', handleEnd, { passive: false });
+                    element.addEventListener('mousedown', handleStart);
+                    element.addEventListener('mouseup', handleEnd);
+                    element.addEventListener('mouseleave', handleEnd);
+                };
+                
+                // Map new buttons to existing logic keys
+                setupMobileButton(mobileJump, 'ArrowUp');
+                setupMobileButton(mobileLeft, 'ArrowLeft');
+                setupMobileButton(mobileRight, 'ArrowRight');
+                setupMobileButton(mobilePunch, ' ');
+                setupMobileButton(mobileKick, 'k');
+                setupMobileButton(mobileBlock, 'Shift');
+                setupMobileButton(mobileAura, 'q'); // Mapped to Fireball/Special
+                setupMobileButton(mobileDash, 'c'); // Mapped to Dodge
+                
+                this.applySettings();
+            },
+            
+            showCharacterSelect() {
+                titleScreen.style.display = 'flex';
+                characterSelect.style.display = 'flex';
+                startButton.style.display = 'block';
+                backButton.style.display = 'block';
+                document.getElementById('mainMenu').style.display = 'none';
+            },
+            
+            hideCharacterSelect() {
+                characterSelect.style.display = 'none';
+                startButton.style.display = 'none';
+                backButton.style.display = 'none';
+                document.getElementById('mainMenu').style.display = 'block';
+                this.isTraining = false;
+            },
+            
+            showMoveList() {
+                titleScreen.style.display = 'flex';
+                moveList.style.display = 'block';
+                backButton.style.display = 'block';
+                document.getElementById('mainMenu').style.display = 'none';
+                characterSelect.style.display = 'none';
+                
+                const movesContainer = document.getElementById('characterMoves');
+                movesContainer.innerHTML = '';
+                
+                const moves = {
+                    Common_Moves: [
+                        { input: `${iconHTML.left} ${iconHTML.right}`, name: 'Move' },
+                        { input: iconHTML.up, name: 'Jump' },
+                        { input: iconHTML.punch, name: 'Punch' },
+                        { input: iconHTML.kick, name: 'Kick' },
+                        { input: iconHTML.shield, name: 'Block' },
+                        { input: iconHTML.fire, name: 'Rasengan (30 energy)' },
+                        { input: iconHTML.dash, name: 'Shadow Clone Dash (20 energy)' },
+                    ],
+                };
+                
+                for (const character in moves) {
+                    const charDiv = document.createElement('div');
+                    charDiv.innerHTML = `<h3 style="color: #FFD700; margin: 15px 0 10px; border-bottom: 2px solid #444; padding-bottom: 8px; text-transform: uppercase;">${character}</h3>`;
+                    
+                    const movesTable = document.createElement('table');
+                    movesTable.style.width = '100%';
+                    movesTable.style.borderCollapse = 'collapse';
+                    movesTable.style.marginBottom = '20px';
+                    
+                    moves[character].forEach(move => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td style="padding: 10px 12px; text-align: center; border-bottom: 1px solid #333; width: 35%; background: rgba(255,215,0,0.1);">${move.input}</td>
+                            <td style="padding: 10px 12px; border-bottom: 1px solid #333; font-weight: bold;">${move.name}</td>
+                        `;
+                        movesTable.appendChild(row);
+                    });
+                    
+                    charDiv.appendChild(movesTable);
+                    movesContainer.appendChild(charDiv);
+                }
+            },
+            
+            showSettings() {
+                titleScreen.style.display = 'flex';
+                settingsScreen.style.display = 'block';
+                backButton.style.display = 'block';
+                document.getElementById('mainMenu').style.display = 'none';
+                characterSelect.style.display = 'none';
+                
+                buttonSizeSelect.value = this.settings.buttonSize;
+                mobileControlsSelect.value = this.settings.showMobileControls ? 'show' : 'hide';
+                difficultySelect.value = this.settings.difficulty;
+            },
+            
+            loadSettings() {
+                const savedSettings = localStorage.getItem('animeGameSettings');
+                if (savedSettings) {
+                    this.settings = JSON.parse(savedSettings);
+                    this.difficulty = this.settings.difficulty;
+                }
+            },
+            
+            saveSettings() {
+                this.settings = {
+                    buttonSize: buttonSizeSelect.value,
+                    showMobileControls: mobileControlsSelect.value === 'show',
+                    difficulty: difficultySelect.value
+                };
+                
+                localStorage.setItem('animeGameSettings', JSON.stringify(this.settings));
+                this.difficulty = this.settings.difficulty;
+                this.applySettings();
+                
+                settingsScreen.style.display = 'none';
+                backButton.style.display = 'none';
+                document.getElementById('mainMenu').style.display = 'block';
+            },
+            
+            applySettings() {
+                const sizeMap = {
+                    small: {
+                        padding: '8px 16px',
+                        fontSize: '14px',
+                        mobileSize: '50px',
+                        mobileImgSize: '55%'
+                    },
+                    medium: {
+                        padding: '12px 24px',
+                        fontSize: '16px',
+                        mobileSize: '70px',
+                        mobileImgSize: '65%'
+                    },
+                    large: {
+                        padding: '16px 32px',
+                        fontSize: '18px',
+                        mobileSize: '90px',
+                        mobileImgSize: '70%'
+                    }
+                };
+                
+                const size = sizeMap[this.settings.buttonSize];
+                
+                // Apply to menu buttons
+                document.querySelectorAll('.menu-btn, #startButton, #backButton, #gameOverButton').forEach(btn => {
+                    btn.style.padding = size.padding;
+                    btn.style.fontSize = size.fontSize;
+                });
+                
+                // Apply to mobile controls
+                document.querySelectorAll('.mobile-btn').forEach(btn => {
+                    btn.style.width = size.mobileSize;
+                    btn.style.height = size.mobileSize;
+                    const img = btn.querySelector('img');
+                    if (img) {
+                        img.style.width = size.mobileImgSize;
+                        img.style.height = size.mobileImgSize;
+                    }
+                });
+                
+                // Show/hide mobile controls
+                document.querySelector('.mobile-controls').style.display = this.settings.showMobileControls ? 'flex' : 'none';
+            },
+
+            // ====================================================================
+            // === FIREBASE MULTIPLAYER GAME LOGIC (Modified for Custom Modal & Trim) ===
+            // ====================================================================
+            
+            startMultiplayer() {
+                // Use prompt to get choice (less intrusive than a new modal)
+                const choice = prompt("Enter '1' to create a new game, or '2' to join an existing game.");
+                if (choice === '1') {
+                    this.createGame();
+                } else if (choice === '2') {
+                    // Use prompt to get ID
+                    const gameIdToJoin = prompt("Enter the Game ID to join:");
+                    if (gameIdToJoin) {
+                        this.joinGame(gameIdToJoin);
+                    }
+                }
+            },
+
+            createGame() {
+                this.isMultiplayer = true;
+                this.localPlayerKey = 'player1';
+                this.remotePlayerKey = 'player2';
+                this.gameRef = database.ref('games').push();
+                this.gameId = this.gameRef.key;
+                
+                // NEW: Use custom modal with copy functionality
+                showModal(
+                    'Game Created!',
+                    'Share this **Game ID** with your friend:',
+                    this.gameId
+                );
+                
+                Player.init(this.selectedCharacter); // Initialize player to get starting state
+                
+                this.gameRef.set({
+                    player1: {
+                        health: Player.maxHealth,
+                        specialMeter: 0,
+                        x: 50,
+                        y: GAME_HEIGHT - GROUND_HEIGHT - 80,
+                        name: Player.name,
+                        character: this.selectedCharacter,
+                        facingRight: true,
+                        currentAnimation: 'idle',
+                        isAttacking: false,
+                        isBlocking: false,
+                        isJumping: false,
+                        fireballs: []
+                    },
+                    status: 'waiting'
+                });
+                
+                this.gameRef.child('player2').on('value', (snapshot) => {
+                    if (snapshot.exists()) {
+                        // Close the waiting modal if it's open
+                        multiplayerModal.style.display = 'none'; 
+                        
+                        showModal('Player Joined!', 'The battle begins! Good luck!', null);
+                        this.gameRef.child('status').set('playing');
+                        this.startGame();
+                        this.listenForOpponentData();
+                        this.gameRef.child('player2').off('value');
+                    }
+                });
+            },
+
+            joinGame(gameId) {
+                this.isMultiplayer = true;
+                this.localPlayerKey = 'player2';
+                this.remotePlayerKey = 'player1';
+                this.gameId = gameId.trim(); // FIXED: Use .trim() to strip whitespace
+                this.gameRef = database.ref(`games/${this.gameId}`);
+
+                // Show a brief loading/joining message
+                showModal('Joining Game', 'Attempting to connect with Game ID: ' + this.gameId, null);
+                
+                this.gameRef.once('value', (snapshot) => {
+                    multiplayerModal.style.display = 'none'; // Close loading modal
+                    if (snapshot.exists() && snapshot.val().status === 'waiting') {
+                        Player.init(this.selectedCharacter); // Initialize player to get starting state
+                        
+                        this.gameRef.child('player2').set({
+                            health: Player.maxHealth,
+                            specialMeter: 0,
+                            x: GAME_WIDTH - 90,
+                            y: GAME_HEIGHT - GROUND_HEIGHT - 80,
+                            name: Player.name,
+                            character: this.selectedCharacter,
+                            facingRight: false,
+                            currentAnimation: 'idle',
+                            isAttacking: false,
+                            isBlocking: false,
+                            isJumping: false,
+                            fireballs: []
+                        });
+                        this.startGame();
+                        this.listenForOpponentData();
+                    } else {
+                        // NEW: Use custom modal for error
+                        showModal('Error', 'Game not found, already in progress, or an invalid ID was entered. Check the ID and try again.', null);
+                        this.isMultiplayer = false;
+                    }
+                });
+            },
+
+            listenForOpponentData() {
+                database.ref(`games/${this.gameId}/${this.remotePlayerKey}`).on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data && GameState.gameStarted) {
+                        
+                        // 1. Basic State Sync
+                        Enemy.x = data.x;
+                        Enemy.y = data.y;
+                        Enemy.health = data.health;
+                        Enemy.specialMeter = data.specialMeter;
+                        Enemy.facingRight = data.facingRight;
+                        Enemy.currentAnimation = data.currentAnimation || 'idle';
+                        Enemy.name = data.name;
+                        Enemy.characterType = data.character;
+                        
+                        // 2. Action Sync
+                        Enemy.attacking = data.isAttacking;
+                        Enemy.blocking = data.isBlocking;
+                        Enemy.jumping = data.isJumping;
+                        
+                        // 3. Projectile Sync (Simplified: overwrite opponent's local fireball list with remote one)
+                        Enemy.fireballs = [];
+                        if (data.fireballs) {
+                            data.fireballs.forEach(fData => {
+                                // Recreate the opponent's projectile on our local screen
+                                Enemy.fireballs.push({
+                                    x: fData.x,
+                                    y: fData.y,
+                                    width: 25,
+                                    height: 25,
+                                    speed: fData.speed,
+                                    damage: fData.damage,
+                                    lifetime: 10000, 
+                                    color: fData.color
+                                });
+                            });
+                        }
+                        
+                        this.updateUI();
+                        
+                        // End game check (in case opponent's health hits zero)
+                        if (Enemy.health <= 0) {
+                            clearInterval(this.timerInterval);
+                            this.showGameOver(true);
+                            if(this.gameRef) this.gameRef.remove();
+                            database.ref(`games/${this.gameId}/${this.remotePlayerKey}`).off('value');
+                        }
+                    }
+                });
+            },
+            
+            // ====================================================================
+            // === END FIREBASE MULTIPLAYER GAME LOGIC ===
+            // ====================================================================
+
+            startGame() {
+                this.gameStarted = true;
+                titleScreen.style.display = 'none';
+                characterSelect.style.display = 'none';
+                backButton.style.display = 'block';
+                gameOverScreen.style.display = 'none';
+                victoryEffect.style.display = 'none';
+                defeatEffect.style.display = 'none';
+                
+                if (this.isMultiplayer) {
+                    Player.init(this.selectedCharacter);
+                    Enemy.init('multiplayer');
+                    Enemy.aiEnabled = false;
+                    // Position is already set in createGame/joinGame but ensure it's on the right side.
+                    if (this.localPlayerKey === 'player1') {
+                        Player.x = 50;
+                        Player.facingRight = true;
+                        Enemy.x = GAME_WIDTH - 90;
+                        Enemy.facingRight = false;
+                    } else {
+                        Player.x = GAME_WIDTH - 90;
+                        Player.facingRight = false;
+                        Enemy.x = 50;
+                        Enemy.facingRight = true;
+                    }
+                } else {
+                    this.currentRound = 1;
+                    this.heroWins = 0;
+                    this.enemyWins = 0;
+                    this.currentBackground = Math.floor(Math.random() * this.backgrounds.length);
+                    Player.init(this.selectedCharacter);
+                    Enemy.init('ai');
+                    
+                    if (this.isTraining) {
+                        Enemy.aiEnabled = false;
+                        Player.health = Player.maxHealth;
+                        Enemy.health = Enemy.maxHealth;
+                    }
+                    
+                    this.startRound();
+                    return;
+                }
+                
+                this.roundTime = ROUND_TIME;
+                Player.reset();
+                Enemy.reset();
+                this.updateUI();
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.timerInterval = setInterval(() => {
+                    this.roundTime--;
+                    gameTimer.textContent = this.roundTime;
+                    if (this.roundTime <= 0) {
+                        clearInterval(this.timerInterval);
+                        this.handleRoundEnd(false);
+                    }
+                }, 1000);
+            },
+            
+            startRound() {
+                Player.reset();
+                Enemy.reset();
+                this.screenShake = 0;
+                this.particles = [];
+                this.powerUps = [];
+                this.lastPowerUpTime = Date.now();
+                
+                if (this.currentRound % 2 === 0) {
+                    Player.x = GAME_WIDTH - 100;
+                    Enemy.x = 50;
+                    Player.facingRight = false;
+                    Enemy.facingRight = true;
+                } else {
+                    Player.x = 50;
+                    Enemy.x = GAME_WIDTH - 100;
+                    Player.facingRight = true;
+                    Enemy.facingRight = false;
+                }
+                
+                this.resolveCollisions();
+                this.roundTime = ROUND_TIME;
+                this.updateUI();
+                
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.timerInterval = setInterval(() => {
+                    this.roundTime--;
+                    gameTimer.textContent = this.roundTime;
+                    if (this.roundTime <= 0) {
+                        clearInterval(this.timerInterval);
+                        this.handleRoundEnd(false);
+                    }
+                }, 1000);
+                
+                SoundManager.playSound('startRound');
+                let countdown = 3;
+                const countdownInterval = setInterval(() => {
+                    if (countdown > 0) {
+                        SoundManager.playSound('countdown');
+                        countdown--;
+                    } else {
+                        clearInterval(countdownInterval);
+                    }
+                }, 1000);
+            },
+            
+            updateUI() {
+                playerHealthBar.style.width = `${(Player.health / Player.maxHealth) * 100}%`;
+                enemyHealthBar.style.width = `${(Enemy.health / Enemy.maxHealth) * 100}%`;
+                playerSpecialBar.style.width = `${(Player.specialMeter / Player.maxSpecialMeter) * 100}%`;
+                enemySpecialBar.style.width = `${(Enemy.specialMeter / Enemy.maxSpecialMeter) * 100}%`;
+                gameTimer.textContent = this.roundTime;
+                playerName.textContent = Player.name.toUpperCase();
+                enemyName.textContent = Enemy.name.toUpperCase();
+            },
+            
+            handleRoundEnd(healthDepleted) {
+                clearInterval(this.timerInterval);
+                
+                if (this.isMultiplayer) {
+                    // Multiplayer end logic is now mostly handled in listenForOpponentData when health hits 0
+                    // or here if the timer runs out.
+                    if (Player.health <= 0) {
+                        this.showGameOver(false);
+                    } else if (Enemy.health <= 0) {
+                        this.showGameOver(true);
+                    } else if (Player.health > Enemy.health) {
+                         this.showGameOver(true);
+                    } else if (Enemy.health > Player.health) {
+                         this.showGameOver(false);
+                    }
+                    
+                    if(this.gameRef) {
+                        this.gameRef.remove(); // Clean up game room
+                        this.gameRef = null;
+                    }
+                    return;
+                }
+                
+                if (healthDepleted) {
+                    if (Player.health <= 0) {
+                        this.enemyWins++;
+                    } else {
+                        this.heroWins++;
+                    }
+                } else {
+                    if (Player.health > Enemy.health) {
+                        this.heroWins++;
+                    } else if (Enemy.health > Player.health) {
+                        this.enemyWins++;
+                    }
+                }
+                
+                this.updateUI();
+                
+                if (this.heroWins >= Math.ceil(MAX_ROUNDS / 2) || this.enemyWins >= Math.ceil(MAX_ROUNDS / 2)) {
+                    this.endGame();
+                } else {
+                    this.currentRound++;
+                    setTimeout(() => this.startRound(), 3000);
+                }
+            },
+            
+            showGameOver(isWinner) {
+                gameOverScreen.style.display = 'flex';
+                backButton.style.display = 'block';
+                
+                if (isWinner) {
+                    gameOverText.textContent = 'VICTORY!';
+                    gameOverText.style.color = '#4CAF50';
+                    gameOverMessage.textContent = 'You are the ultimate anime fighter!';
+                    this.playVictoryEffects();
+                } else {
+                    gameOverText.textContent = 'DEFEAT';
+                    gameOverText.style.color = '#FF0000';
+                    gameOverMessage.textContent = 'Train harder and come back stronger!';
+                    this.playDefeatEffects();
+                }
+            },
+            
+            playVictoryEffects() {
+                SoundManager.playSound('victory');
+                victoryEffect.style.display = 'block';
+                
+                const colors = ['#FFD700', '#FF6347', '#32CD32', '#1E90FF', '#FF69B4', '#FFA500'];
+                for (let i = 0; i < 150; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animationDelay = Math.random() * 2 + 's';
+                    confetti.style.animationDuration = 2 + Math.random() * 3 + 's';
+                    victoryEffect.appendChild(confetti);
+                }
+                
+                setTimeout(() => {
+                    while (victoryEffect.firstChild) {
+                        victoryEffect.removeChild(victoryEffect.firstChild);
+                    }
+                }, 5000);
+            },
+            
+            playDefeatEffects() {
+                SoundManager.playSound('defeat');
+                defeatEffect.style.display = 'block';
+                GameState.screenShake = 20;
+                setTimeout(() => {
+                    GameState.screenShake = 0;
+                }, 1000);
+            },
+            
+            returnToMenu() {
+                gameOverScreen.style.display = 'none';
+                titleScreen.style.display = 'flex';
+                document.getElementById('mainMenu').style.display = 'block';
+                backButton.style.display = 'none';
+                this.gameStarted = false;
+                this.isMultiplayer = false;
+                this.isTraining = false;
+                victoryEffect.style.display = 'none';
+                defeatEffect.style.display = 'none';
+                
+                // Clear any lingering Firebase listeners/references
+                if(this.gameRef) {
+                    this.gameRef.off();
+                    this.gameRef = null;
+                }
+            },
+            
+            endGame() {
+                this.gameStarted = false;
+                titleScreen.style.display = 'flex';
+                characterSelect.style.display = 'none';
+                document.getElementById('mainMenu').style.display = 'block';
+                this.isTraining = false;
+                
+                if (this.heroWins > this.enemyWins) {
+                    this.showGameOver(true);
+                } else {
+                    this.showGameOver(false);
+                }
+            },
+            
+            addParticles(x, y, count, color) {
+                for (let i = 0; i < count; i++) {
+                    this.particles.push({
+                        x,
+                        y,
+                        vx: Math.random() * 8 - 4,
+                        vy: Math.random() * 8 - 4,
+                        size: Math.random() * 6 + 3,
+                        color,
+                        life: 40 + Math.random() * 40
+                    });
+                }
+            },
+            
+            updateParticles() {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life--;
+                    
+                    if (p.life <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+            },
+            
+            spawnPowerUp() {
+                if (Date.now() - this.lastPowerUpTime < 12000) return;
+                
+                const type = Math.random() > 0.5 ? 'health' : 'energy';
+                this.powerUps.push({
+                    x: Math.random() * (GAME_WIDTH - 100) + 50,
+                    y: GAME_HEIGHT - GROUND_HEIGHT - 25,
+                    width: 25,
+                    height: 25,
+                    type,
+                    color: type === 'health' ? '#FF0000' : '#00BFFF'
+                });
+                
+                this.lastPowerUpTime = Date.now();
+            },
+            
+            updatePowerUps() {
+                if (this.isMultiplayer) return; // Disable power-ups in multiplayer for simplicity
+                
+                if (Math.random() < 0.0008) {
+                    this.spawnPowerUp();
+                }
+                
+                for (let i = this.powerUps.length - 1; i >= 0; i--) {
+                    const p = this.powerUps[i];
+                    
+                    if (this.checkCollision(Player.x, Player.y, Player.width, Player.height, p.x, p.y, p.width, p.height)) {
+                        if (p.type === 'health') {
+                            Player.health = Math.min(Player.maxHealth, Player.health + 25);
+                        } else {
+                            Player.specialMeter = Math.min(Player.maxSpecialMeter, Player.specialMeter + 35);
+                        }
+                        
+                        this.addParticles(p.x + p.width / 2, p.y + p.height / 2, 20, p.color);
+                        this.powerUps.splice(i, 1);
+                        SoundManager.playSound('powerUp');
+                        continue;
+                    }
+                    
+                    if (this.checkCollision(Enemy.x, Enemy.y, Enemy.width, Enemy.height, p.x, p.y, p.width, p.height)) {
+                        if (p.type === 'health') {
+                            Enemy.health = Math.min(Enemy.maxHealth, Enemy.health + 25);
+                        } else {
+                            Enemy.specialMeter = Math.min(Enemy.maxSpecialMeter, Enemy.specialMeter + 35);
+                        }
+                        
+                        this.addParticles(p.x + p.width / 2, p.y + p.height / 2, 20, p.color);
+                        this.powerUps.splice(i, 1);
+                        SoundManager.playSound('powerUp');
+                    }
+                }
+            },
+            
+            checkCollision(x1, y1, w1, h1, x2, y2, w2, h2) {
+                return x1 < x2 + w2 &&
+                       x1 + w1 > x2 &&
+                       y1 < y2 + h2 &&
+                       y1 + h1 > y2;
+            },
+            
+            resolveCollisions() {
+                if (Player.grabbing || Enemy.grabbing || Player.thrown || Enemy.thrown) return;
+                
+                let p1, p2;
+                if (Player.x < Enemy.x) {
+                    p1 = Player;
+                    p2 = Enemy;
+                } else {
+                    p1 = Enemy;
+                    p2 = Player;
+                }
+                
+                const overlap = (p1.x + p1.width) - p2.x;
+                if (overlap > 0) {
+                    const push = overlap / 2;
+                    p1.x -= push;
+                    p2.x += push;
+                    
+                    if (p1.x < 0) {
+                        p2.x -= p1.x;
+                        p1.x = 0;
+                    }
+                    
+                    if (p2.x + p2.width > GAME_WIDTH) {
+                        const overflow = (p2.x + p2.width) - GAME_WIDTH;
+                        p1.x -= overflow;
+                        p2.x = GAME_WIDTH - p2.width;
+                    }
+                }
+            },
+            
+            applyScreenShake(intensity) {
+                this.screenShake = Math.max(this.screenShake, intensity);
+            },
+            
+            createHitSpark(x, y) {
+                const spark = document.createElement('div');
+                spark.className = 'hit-spark';
+                spark.style.left = `${x - 20}px`;
+                spark.style.top = `${y - 20}px`;
+                gameContainer.appendChild(spark);
+                
+                setTimeout(() => {
+                    spark.remove();
+                }, 300);
+            }
+        };
+
+        // Sound Manager
+        const SoundManager = {
+            // ... (SoundManager code remains unchanged) ...
+            sounds: {
+                punch: { frequency: 200, duration: 0.1, type: 'square' },
+                heavyPunch: { frequency: 120, duration: 0.15, type: 'square' },
+                hit: { frequency: 80, duration: 0.2, type: 'square' },
+                criticalHit: { frequency: 40, duration: 0.3, type: 'square' },
+                jump: { frequency: 100, duration: 0.12, type: 'sawtooth' },
+                block: { frequency: 800, duration: 0.1, type: 'square' },
+                victory: {
+                    type: 'custom',
+                    audio: new Audio('data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABCaWdTb3VuZEJhbmsuY29tIC8gTGFTb25vdGhlcXVlLm9yZwBURU5DAAAAHQAAA1N3aXRjaCBQbHVzIMKpIE5DSCBTb2Z0d2FyZQBUSVQyAAAABgAAAzIyMzUAVFNTRQAAAA8AAANMYXZmNTcuODMuMTAwAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV'),
+                    volume: 0.5
+                },
+                defeat: {
+                    type: 'custom',
+                    audio: new Audio('data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABCaWdTb3VuZEJhbmsuY29tIC8gTGFTb25vdGhlcXVlLm9yZwBURU5DAAAAHQAAA1N3aXRjaCBQbHVzIMKpIE5DSCBTb2Z0d2FyZQBUSVQyAAAABgAAAzIyMzUAVFNTRQAAAA8AAANMYXZmNTcuODMuMTAwAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV'),
+                    volume: 0.5
+                },
+                walk: { frequency: 100, duration: 0.05, type: 'triangle' },
+                landing: { frequency: 60, duration: 0.25, type: 'square' },
+                health: { frequency: 440, duration: 0.1, type: 'sine' },
+                combo: { frequency: 600, duration: 0.08, type: 'square' },
+                dodge: { frequency: 400, duration: 0.15, type: 'sawtooth' },
+                lowHealth: { frequency: 880, duration: 0.1, type: 'square' },
+                powerUp: { frequency: 261, duration: 0.2, type: 'sine' },
+                miss: { frequency: 150, duration: 0.12, type: 'triangle' },
+                startRound: { frequency: 880, duration: 0.3, type: 'sine' },
+                specialAttack: { frequency: 220, duration: 0.1, type: 'sawtooth' },
+                fireball: { frequency: 1760, duration: 0.05, type: 'sine' },
+                countdown: { frequency: 440, duration: 0.2, type: 'sine' },
+                grab: { frequency: 100, duration: 0.2, type: 'sine' },
+                throw: { frequency: 80, duration: 0.3, type: 'square' },
+                beam: { frequency: 55, duration: 0.5, type: 'sine' }
+            },
+            audioContext: null,
+            enabled: false,
+            
+            init() {
+                document.addEventListener('click', () => this.enable(), { once: true });
+                document.addEventListener('keydown', () => this.enable(), { once: true });
+                document.addEventListener('touchstart', () => this.enable(), { once: true });
+                
+                // Preload custom sounds
+                this.sounds.victory.audio.load();
+                this.sounds.defeat.audio.load();
+            },
+            
+            enable() {
+                if (!this.enabled) {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.enabled = true;
+                }
+            },
+            
+            playSound(name) {
+                if (!this.enabled || !this.audioContext) return;
+                
+                const sound = this.sounds[name];
+                if (!sound) return;
+                
+                if (sound.type === 'custom') {
+                    // Play preloaded audio
+                    sound.audio.currentTime = 0;
+                    sound.audio.volume = sound.volume || 0.5;
+                    sound.audio.play().catch(e => console.log('Audio play failed:', e));
+                    return;
+                }
+                
+                // Generate sound with Web Audio API
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                
+                oscillator.frequency.value = sound.frequency;
+                oscillator.type = sound.type;
+                
+                gainNode.gain.setValueAtTime(0.3, this.audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + sound.duration);
+                
+                oscillator.start(this.audioContext.currentTime);
+                oscillator.stop(this.audioContext.currentTime + sound.duration);
+            }
+        };
+
+        // Player Character
+        const Player = {
+            x: 50,
+            y: GAME_HEIGHT - GROUND_HEIGHT - 80,
+            width: 50,
+            height: 80,
+            health: 100,
+            maxHealth: 100,
+            speed: 3,
+            vy: 0,
+            jumping: false,
+            attacking: false,
+            blocking: false,
+            grabbing: false,
+            thrown: false,
+            color: '#FF8C00',
+            name: 'Naruto',
+            lastWalkSound: 0,
+            consecutiveHits: 0,
+            lowHealthWarned: false,
+            specialMeter: 0,
+            maxSpecialMeter: 100,
+            characterType: 'naruto',
+            facingRight: true,
+            attackCooldown: 0,
+            specialAttackCooldown: 0,
+            grabCooldown: 0,
+            dodgeCooldown: 0,
+            animations: {},
+            currentAnimation: 'idle',
+            animationFrame: 0,
+            lastAnimationUpdate: 0,
+            fireballs: [],
+            comboCount: 0,
+            lastHitTime: 0,
+            invulnerable: 0,
+            aiEnabled: false,
+            
+            init(characterType) {
+                this.characterType = characterType;
+                
+                switch (characterType) {
+                    case 'itachi':
+                        this.color = '#333333';
+                        this.name = 'Itachi';
+                        this.speed = 4;
+                        this.maxHealth = 90;
+                        this.maxSpecialMeter = 120;
+                        break;
+                    case 'goku':
+                        this.color = '#FF8C00';
+                        this.name = 'Goku';
+                        this.speed = 2.5;
+                        this.maxHealth = 120;
+                        this.maxSpecialMeter = 80;
+                        break;
+                    case 'saitama':
+                        this.color = '#FFD700';
+                        this.name = 'Saitama';
+                        this.speed = 3.5;
+                        this.maxHealth = 100;
+                        this.maxSpecialMeter = 100;
+                        break;
+                    case 'naruto':
+                    default:
+                        this.color = '#FF8C00';
+                        this.name = 'Naruto';
+                        this.speed = 3;
+                        this.maxHealth = 100;
+                        this.maxSpecialMeter = 100;
+                }
+                
+                this.health = this.maxHealth;
+                
+                this.animations = {
+                    idle: { frames: 4, speed: 200 },
+                    walk: { frames: 6, speed: 100 },
+                    jump: { frames: 2, speed: 150 },
+                    punch: { frames: 3, speed: 80 },
+                    block: { frames: 1, speed: 100 },
+                    hurt: { frames: 2, speed: 150 },
+                    special: { frames: 4, speed: 100 },
+                    grab: { frames: 2, speed: 150 },
+                    thrown: { frames: 3, speed: 100 }
+                };
+            },
+            
+            reset() {
+                this.health = this.maxHealth;
+                this.vy = 0;
+                this.jumping = false;
+                this.attacking = false;
+                this.blocking = false;
+                this.grabbing = false;
+                this.thrown = false;
+                this.consecutiveHits = 0;
+                this.lowHealthWarned = false;
+                this.specialMeter = 0;
+                this.attackCooldown = 0;
+                this.specialAttackCooldown = 0;
+                this.grabCooldown = 0;
+                this.dodgeCooldown = 0;
+                this.currentAnimation = 'idle';
+                this.animationFrame = 0;
+                this.fireballs = [];
+                this.comboCount = 0;
+                this.lastHitTime = 0;
+                this.invulnerable = 0;
+            },
+            
+            update(deltaTime) {
+                if (this.thrown) {
+                    this.setAnimation('thrown');
+                    
+                    if (GameState.isMultiplayer) this.sendState();
+                    return;
+                }
+                
+                if (this.invulnerable > 0) {
+                    this.invulnerable -= deltaTime;
+                }
+                
+                const now = Date.now();
+                
+                // Movement controls
+                if (keys['ArrowLeft'] && this.x > 0 && !this.grabbing) {
+                    this.x -= this.speed;
+                    this.facingRight = false;
+                    
+                    if (now - this.lastWalkSound > 300) {
+                        SoundManager.playSound('walk');
+                        this.lastWalkSound = now;
+                    }
+                    
+                    if (!this.jumping && !this.attacking) {
+                        this.setAnimation('walk');
+                    }
+                }
+                else if (keys['ArrowRight'] && this.x < GAME_WIDTH - this.width && !this.grabbing) {
+                    this.x += this.speed;
+                    this.facingRight = true;
+                    
+                    if (now - this.lastWalkSound > 300) {
+                        SoundManager.playSound('walk');
+                        this.lastWalkSound = now;
+                    }
+                    
+                    if (!this.jumping && !this.attacking) {
+                        this.setAnimation('walk');
+                    }
+                }
+                else if (!this.jumping && !this.attacking && !this.grabbing) {
+                    this.setAnimation('idle');
+                }
+                
+                // Jumping
+                if (keys['ArrowUp'] && !this.jumping && !this.grabbing) {
+                    this.vy = -12;
+                    this.jumping = true;
+                    SoundManager.playSound('jump');
+                    this.setAnimation('jump');
+                }
+                
+                // Blocking
+                if (keys['Shift'] && !this.jumping && !this.attacking && !this.grabbing) {
+                    this.blocking = true;
+                    this.setAnimation('block');
+                } else {
+                    this.blocking = false;
+                }
+                
+                // Attacks
+                if (keys[' '] && !this.attacking && this.attackCooldown <= 0 && !this.grabbing) {
+                    this.attack('punch');
+                }
+                
+                if (keys['k'] && !this.attacking && this.attackCooldown <= 0 && !this.grabbing) {
+                    this.attack('kick');
+                }
+                
+                if (keys['r'] && this.grabCooldown <= 0 && !this.attacking && !this.jumping) {
+                    this.grab();
+                }
+                
+                if (keys['c'] && this.dodgeCooldown <= 0 && this.specialMeter >= 20) {
+                    this.dodge();
+                }
+                
+                // Special attacks
+                if (keys['q'] && this.specialMeter >= 30 && this.specialAttackCooldown <= 0 && !this.grabbing) {
+                    this.specialAttack('fireball');
+                }
+                
+                if (keys['w'] && this.specialMeter >= 50 && this.specialAttackCooldown <= 0 && !this.grabbing) {
+                    this.specialAttack('uppercut');
+                }
+                
+                if (keys['e'] && this.specialMeter >= 40 && this.specialAttackCooldown <= 0 && !this.grabbing) {
+                    this.specialAttack('spinkick');
+                }
+                
+                // Cooldowns
+                if (this.attackCooldown > 0) {
+                    this.attackCooldown -= deltaTime;
+                }
+                
+                if (this.specialAttackCooldown > 0) {
+                    this.specialAttackCooldown -= deltaTime;
+                }
+                
+                if (this.grabCooldown > 0) {
+                    this.grabCooldown -= deltaTime;
+                }
+                
+                if (this.dodgeCooldown > 0) {
+                    this.dodgeCooldown -= deltaTime;
+                }
+                
+                if (this.attacking && this.attackCooldown <= 0) {
+                    this.attacking = false;
+                }
+                
+                if (this.grabbing && this.grabCooldown <= 0) {
+                    this.grabbing = false;
+                }
+                
+                // Physics
+                const wasInAir = this.y < GAME_HEIGHT - GROUND_HEIGHT - 80;
+                this.vy += 0.5;
+                this.y += this.vy;
+                
+                // Boundary checks
+                if (this.x < 0) this.x = 0;
+                if (this.x > GAME_WIDTH - this.width) this.x = GAME_WIDTH - this.width;
+                
+                if (this.y > GAME_HEIGHT - GROUND_HEIGHT - 80) {
+                    this.y = GAME_HEIGHT - GROUND_HEIGHT - 80;
+                    if (wasInAir && this.vy > 0) {
+                        SoundManager.playSound('landing');
+                    }
+                    this.vy = 0;
+                    this.jumping = false;
+                }
+                
+                // Animation updates
+                if (now - this.lastAnimationUpdate > this.animations[this.currentAnimation].speed) {
+                    this.lastAnimationUpdate = now;
+                    this.animationFrame = (this.animationFrame + 1) % this.animations[this.currentAnimation].frames;
+                    
+                    if (this.currentAnimation === 'thrown' && this.animationFrame === 0) {
+                        this.thrown = false;
+                    }
+                }
+                
+                // Update fireballs (only local state)
+                this.fireballs.forEach(f => {
+                    f.x += f.speed;
+                    f.lifetime -= deltaTime;
+                });
+                
+                this.fireballs = this.fireballs.filter(f => f.lifetime > 0 && f.x > 0 && f.x < GAME_WIDTH);
+                
+                // Low health warning
+                if (this.health <= 25 && !this.lowHealthWarned) {
+                    SoundManager.playSound('lowHealth');
+                    this.lowHealthWarned = true;
+                }
+                
+                // Combo reset
+                if (now - this.lastHitTime > 2000) {
+                    this.comboCount = 0;
+                }
+                
+                GameState.updateUI();
+                
+                if (GameState.isMultiplayer) {
+                    this.sendState();
+                }
+            },
+            
+            // ====================================================================
+            // === FIREBASE MULTIPLAYER CODE SPACE (Player State Sync) ===
+            // ====================================================================
+            sendState() {
+                if (!GameState.isMultiplayer || !GameState.gameId || !GameState.localPlayerKey) return;
+                
+                // Prepare projectile data for sync
+                const fireballsData = this.fireballs.map(f => ({
+                    x: f.x,
+                    y: f.y,
+                    speed: f.speed,
+                    damage: f.damage,
+                    color: f.color
+                }));
+
+                const playerState = {
+                    x: this.x,
+                    y: this.y,
+                    health: this.health,
+                    specialMeter: this.specialMeter,
+                    facingRight: this.facingRight,
+                    currentAnimation: this.currentAnimation,
+                    isAttacking: this.attacking,
+                    isBlocking: this.blocking,
+                    isJumping: this.jumping,
+                    character: this.characterType,
+                    name: this.name,
+                    fireballs: fireballsData // Send projectile data
+                };
+                
+                GameState.gameRef.child(GameState.localPlayerKey).set(playerState); // Use set to update the entire player state
+            },
+            // ====================================================================
+            // === END FIREBASE MULTIPLAYER CODE SPACE ===
+            // ====================================================================
+            
+            attack(type) {
+                this.attacking = true;
+                this.attackCooldown = 500;
+                this.setAnimation('punch');
+                
+                const damage = type === 'kick' ? 12 : 10;
+                const range = type === 'kick' ? 60 : 50;
+                
+                SoundManager.playSound(type === 'punch' ? 'punch' : 'heavyPunch');
+                
+                if (!GameState.isMultiplayer) {
+                    if (Math.abs(this.x - Enemy.x) < range && Math.abs(this.y - Enemy.y) < 20) {
+                        if (Enemy.blocking) {
+                            Enemy.takeDamage(damage * 0.5, false);
+                            SoundManager.playSound('block');
+                            SoundManager.playSound('dodge');
+                        } else if (Enemy.grabbing) {
+                            Enemy.grabbing = false;
+                            Enemy.grabCooldown = 1000;
+                            SoundManager.playSound('hit');
+                        } else {
+                            const isCritical = Math.random() < 0.15 + (this.comboCount * 0.05);
+                            Enemy.takeDamage(isCritical ? damage * 1.5 : damage, isCritical);
+                            SoundManager.playSound(isCritical ? 'criticalHit' : 'hit');
+                            
+                            if (isCritical) {
+                                GameState.applyScreenShake(10);
+                                this.comboCount++;
+                                
+                                if (this.comboCount >= 2) {
+                                    setTimeout(() => SoundManager.playSound('combo'), 100);
+                                }
+                            } else {
+                                this.comboCount++;
+                            }
+                            
+                            this.lastHitTime = Date.now();
+                        }
+                        
+                        this.specialMeter = Math.min(this.maxSpecialMeter, this.specialMeter + 10);
+                    } else {
+                        SoundManager.playSound('miss');
+                        this.comboCount = 0;
+                    }
+                }
+            },
+            
+            grab() {
+                this.grabbing = true;
+                this.grabCooldown = 1500;
+                this.setAnimation('grab');
+                SoundManager.playSound('grab');
+                
+                if (!GameState.isMultiplayer) {
+                    const grabRange = 40;
+                    if (Math.abs(this.x - Enemy.x) < grabRange && this.y === Enemy.y && !Enemy.blocking && !Enemy.jumping) {
+                        Enemy.grabbed = true;
+                        Enemy.grabCooldown = 1500;
+                        
+                        setTimeout(() => {
+                            if (this.grabbing && Enemy.grabbed) {
+                                Enemy.thrown = true;
+                                Enemy.grabbed = false;
+                                Enemy.vy = -8;
+                                Enemy.takeDamage(15, false);
+                                SoundManager.playSound('throw');
+                                GameState.addParticles(Enemy.x + Enemy.width / 2, Enemy.y, 10, '#FF0000');
+                                GameState.applyScreenShake(8);
+                                
+                                if (this.facingRight) {
+                                    Enemy.x += 50;
+                                    Enemy.vx = 5;
+                                } else {
+                                    Enemy.x -= 50;
+                                    Enemy.vx = -5;
+                                }
+                            }
+                        }, 300);
+                    }
+                }
+            },
+            
+            dodge() {
+                this.specialMeter -= 20;
+                this.dodgeCooldown = 1000;
+                this.invulnerable = 500;
+                this.x += this.facingRight ? 40 : -40;
+                SoundManager.playSound('dodge');
+                GameState.addParticles(this.x, this.y, 10, '#00FFFF');
+            },
+            
+            specialAttack(type) {
+                SoundManager.playSound('specialAttack');
+                this.specialAttackCooldown = 1000;
+                
+                switch (type) {
+                    case 'fireball':
+                        let projectileColor = '#FF9900';
+                        let projectileName = 'Rasengan';
+                        
+                        if (this.characterType === 'itachi') {
+                            projectileColor = '#880000';
+                            projectileName = 'Fireball Jutsu';
+                        } else if (this.characterType === 'goku') {
+                            projectileColor = '#00BFFF';
+                            projectileName = 'Kamehameha';
+                        } else if (this.characterType === 'saitama') {
+                            projectileColor = '#DDDDDD';
+                            projectileName = 'Consecutive Normal Punches';
+                        }
+                        
+                        this.specialMeter -= 30;
+                        this.fireballs.push({
+                            x: this.facingRight ? this.x + this.width : this.x,
+                            y: this.y + 20,
+                            width: 25,
+                            height: 25,
+                            speed: this.facingRight ? 8 : -8,
+                            damage: 18,
+                            lifetime: 1200,
+                            color: projectileColor,
+                            name: projectileName
+                        });
+                        
+                        SoundManager.playSound('fireball');
+                        GameState.addParticles(this.facingRight ? this.x + this.width : this.x, this.y + 20, 15, projectileColor);
+                        break;
+                        
+                    case 'uppercut':
+                        this.specialMeter -= 50;
+                        this.vy = -15;
+                        this.jumping = true;
+                        this.setAnimation('jump');
+                        
+                        if (!GameState.isMultiplayer && Math.abs(this.x - Enemy.x) < 60 && Enemy.y >= this.y) {
+                            Enemy.takeDamage(28, true);
+                            Enemy.vy = -10;
+                            Enemy.jumping = true;
+                            SoundManager.playSound('criticalHit');
+                            GameState.addParticles(Enemy.x + Enemy.width / 2, Enemy.y, 20, '#FFD700');
+                            GameState.applyScreenShake(15);
+                        }
+                        break;
+                        
+                    case 'spinkick':
+                        this.specialMeter -= 40;
+                        this.setAnimation('special');
+                        
+                        if (!GameState.isMultiplayer && Math.abs(this.x - Enemy.x) < 70) {
+                            Enemy.takeDamage(Enemy.blocking ? 12 : 22, false);
+                            GameState.addParticles(Enemy.x + Enemy.width / 2, Enemy.y, 15, '#FF4500');
+                            GameState.applyScreenShake(10);
+                            SoundManager.playSound(Enemy.blocking ? 'block' : 'hit');
+                        }
+                        break;
+                }
+            },
+            
+            takeDamage(amount, isCritical) {
+                if (this.invulnerable > 0) return;
+                
+                this.health -= amount;
+                this.setAnimation('hurt');
+                SoundManager.playSound('health');
+                
+                GameState.createHitSpark(this.x + this.width / 2, this.y + 20);
+                GameState.addParticles(this.x + this.width / 2, this.y + 20, 12, '#FF0000');
+                
+                if (isCritical) {
+                    const direction = this.x < Enemy.x ? -1 : 1;
+                    this.x += direction * 30;
+                    GameState.applyScreenShake(10);
+                }
+                
+                this.invulnerable = 500;
+                
+                if (this.health <= 0) {
+                    this.health = 0;
+                    GameState.handleRoundEnd(true);
+                }
+                
+                GameState.updateUI();
+            },
+            
+            setAnimation(animation) {
+                if (this.currentAnimation !== animation) {
+                    this.currentAnimation = animation;
+                    this.animationFrame = 0;
+                    this.lastAnimationUpdate = Date.now();
+                }
+            },
+            
+            draw(ctx) {
+                const shakeX = Math.random() * GameState.screenShake - GameState.screenShake / 2;
+                const shakeY = Math.random() * GameState.screenShake - GameState.screenShake / 2;
+                
+                ctx.save();
+                ctx.translate(shakeX, shakeY);
+                
+                ctx.save();
+                if (!this.facingRight) {
+                    ctx.translate(this.x + this.width, 0);
+                    ctx.scale(-1, 1);
+                }
+                
+                const drawX = this.facingRight ? this.x : 0;
+                
+                // Enhanced character drawing based on type
+                switch (this.characterType) {
+                    case 'naruto':
+                        this.drawNaruto(ctx, drawX);
+                        break;
+                    case 'goku':
+                        this.drawGoku(ctx, drawX);
+                        break;
+                    case 'itachi':
+                        this.drawItachi(ctx, drawX);
+                        break;
+                    case 'saitama':
+                        this.drawSaitama(ctx, drawX);
+                        break;
+                    default:
+                        this.drawDefault(ctx, drawX);
+                }
+                
+                ctx.restore();
+                
+                // Effects
+                this.drawEffects(ctx);
+                
+                // Fireballs/Projectiles
+                this.fireballs.forEach(fireball => {
+                    ctx.fillStyle = fireball.color || '#FF9900';
+                    ctx.beginPath();
+                    ctx.arc(fireball.x, fireball.y, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    const gradient = ctx.createRadialGradient(fireball.x, fireball.y, 0, fireball.x, fireball.y, 12);
+                    gradient.addColorStop(0, fireball.color || '#FF6600');
+                    gradient.addColorStop(1, 'rgba(255, 102, 0, 0)');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(fireball.x, fireball.y, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                
+                // Name and combo display
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.strokeText(this.name.toUpperCase(), this.x + this.width / 2, this.y - 35);
+                ctx.fillText(this.name.toUpperCase(), this.x + this.width / 2, this.y - 35);
+                
+                if (this.comboCount > 1) {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.font = 'bold 20px Arial';
+                    ctx.strokeText(`COMBO x${this.comboCount}`, this.x + this.width / 2, this.y - 10);
+                    ctx.fillText(`COMBO x${this.comboCount}`, this.x + this.width / 2, this.y - 10);
+                }
+                
+                ctx.restore();
+            },
+            
+            drawNaruto(ctx, drawX) {
+                // Body (Orange jumpsuit)
+                ctx.fillStyle = '#FF8C00';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Arms
+                ctx.fillStyle = '#FFDBAC';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#FF8C00';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Hair (Spiky blonde)
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.moveTo(drawX + 10, this.y + 15);
+                ctx.lineTo(drawX + 15, this.y + 5);
+                ctx.lineTo(drawX + 20, this.y + 8);
+                ctx.lineTo(drawX + 25, this.y + 3);
+                ctx.lineTo(drawX + 30, this.y + 8);
+                ctx.lineTo(drawX + 35, this.y + 5);
+                ctx.lineTo(drawX + 40, this.y + 15);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Headband
+                ctx.fillStyle = '#4169E1';
+                ctx.fillRect(drawX + 10, this.y + 15, 30, 6);
+                
+                // Headband symbol
+                ctx.fillStyle = '#C0C0C0';
+                ctx.beginPath();
+                ctx.moveTo(drawX + 22, this.y + 17);
+                ctx.lineTo(drawX + 28, this.y + 17);
+                ctx.lineTo(drawX + 25, this.y + 21);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Whisker marks
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(drawX + 15, this.y +20);
+                ctx.lineTo(drawX + 18, this.y + 19);
+                ctx.moveTo(drawX + 32, this.y + 19);
+                ctx.lineTo(drawX + 35, this.y + 20);
+                ctx.stroke();
+                
+                // Mouth
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 25, 3, 0, Math.PI);
+                ctx.stroke();
+            },
+            
+            drawGoku(ctx, drawX) {
+                // Body (Orange Gi)
+                ctx.fillStyle = '#FF8C00';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Blue undershirt
+                ctx.fillStyle = '#4169E1';
+                ctx.fillRect(drawX + 12, this.y + 32, 26, 8);
+                
+                // Arms
+                ctx.fillStyle = '#FFDBAC';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#FF8C00';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Hair (Spiky black)
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.moveTo(drawX + 10, this.y + 12);
+                ctx.lineTo(drawX + 12, this.y + 5);
+                ctx.lineTo(drawX + 18, this.y + 8);
+                ctx.lineTo(drawX + 25, this.y + 2);
+                ctx.lineTo(drawX + 32, this.y + 8);
+                ctx.lineTo(drawX + 38, this.y + 5);
+                ctx.lineTo(drawX + 40, this.y + 12);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mouth
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 25, 3, 0, Math.PI);
+                ctx.stroke();
+                
+                // Turtle symbol on gi
+                ctx.fillStyle = '#FFD700';
+                ctx.font = '12px serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('亀', drawX + 25, this.y + 50);
+            },
+            
+            drawItachi(ctx, drawX) {
+                // Body (Akatsuki cloak)
+                ctx.fillStyle = '#333333';
+                ctx.fillRect(drawX + 8, this.y + 30, 34, 50);
+                
+                // Red clouds pattern
+                ctx.fillStyle = '#880000';
+                ctx.beginPath();
+                ctx.arc(drawX + 15, this.y + 40, 4, 0, Math.PI * 2);
+                ctx.arc(drawX + 35, this.y + 55, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Arms
+                ctx.fillStyle = '#333333';
+                ctx.fillRect(drawX + 3, this.y + 35, 10, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 10, 25);
+                
+                // Legs
+                ctx.fillStyle = '#111111';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Hair (Long black)
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 15, 18, 0, Math.PI);
+                ctx.fill();
+                
+                // Sharingan eyes
+                ctx.fillStyle = '#FF0000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 3, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 3, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eye pupils
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 1, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 1, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mouth
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 25, 2, 0, Math.PI);
+                ctx.stroke();
+                
+                // Forehead protector lines
+                ctx.strokeStyle = '#666666';
+                ctx.beginPath();
+                ctx.moveTo(drawX + 15, this.y + 12);
+                ctx.lineTo(drawX + 35, this.y + 12);
+                ctx.stroke();
+            },
+            
+            drawSaitama(ctx, drawX) {
+                // Body (Yellow suit)
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Cape
+                ctx.fillStyle = '#DC143C';
+                ctx.fillRect(drawX + 5, this.y + 25, 40, 15);
+                
+                // Arms
+                ctx.fillStyle = '#FFDBAC';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head (Bald)
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eyes (Simple dots)
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mouth (Simple line)
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 25, 2, 0, Math.PI);
+                ctx.stroke();
+                
+                // Belt
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(drawX + 10, this.y + 55, 30, 5);
+            },
+            
+            drawDefault(ctx, drawX) {
+                // Default character drawing
+                ctx.fillStyle = this.color;
+                ctx.fillRect(drawX, this.y, this.width, this.height);
+                
+                // Simple head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + this.width / 2, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + this.width / 2 - 5, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + this.width / 2 + 5, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+            },
+            
+            drawEffects(ctx) {
+                // Blocking effect
+                if (this.blocking) {
+                    ctx.fillStyle = 'rgba(0, 150, 255, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width / 2, this.y + this.height / 2, this.width / 2 + 20, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Attack effect
+                if (this.attacking) {
+                    ctx.fillStyle = 'rgba(255, 255, 0, 0.8)';
+                    const attackX = this.facingRight ? this.x + this.width : this.x - 20;
+                    ctx.fillRect(attackX, this.y + 20, 25, 25);
+                }
+                
+                // Grab effect
+                if (this.grabbing) {
+                    ctx.strokeStyle = 'rgba(0, 255, 0, 0.8)';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    const grabX = this.facingRight ? this.x + this.width + 30 : this.x - 30;
+                    ctx.arc(grabX, this.y + 30, 25, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                // Invulnerability effect
+                if (this.invulnerable > 0) {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${0.3 * (this.invulnerable / 500)})`;
+                    ctx.fillRect(this.x - 5, this.y - 5, this.width + 10, this.height + 10);
+                }
+            }
+        };
+
+        // Enemy Character
+        const Enemy = {
+            x: GAME_WIDTH - 90,
+            y: GAME_HEIGHT - GROUND_HEIGHT - 80,
+            width: 50,
+            height: 80,
+            health: 100,
+            maxHealth: 100,
+            specialMeter: 0,
+            maxSpecialMeter: 100,
+            speed: 3,
+            vy: 0,
+            vx: 0,
+            jumping: false,
+            attacking: false,
+            blocking: false,
+            grabbing: false,
+            grabbed: false,
+            thrown: false,
+            color: '#FF0000',
+            name: 'Enemy',
+            consecutiveHits: 0,
+            lowHealthWarned: false,
+            attackCooldown: 0,
+            specialAttackCooldown: 0,
+            grabCooldown: 0,
+            facingRight: false,
+            animations: {},
+            currentAnimation: 'idle',
+            animationFrame: 0,
+            lastAnimationUpdate: 0,
+            comboCount: 0,
+            lastHitTime: 0,
+            invulnerable: 0,
+            aiEnabled: true,
+            aiState: 'IDLE',
+            aiStateTimer: 0,
+            passiveSpecialRegen: false,
+            spikes: [],
+            beamCharging: false,
+            beamActive: false,
+            beamTimer: 0,
+            comboStep: 0,
+            lastPlayerAction: null,
+            actionHistory: [],
+            characterType: 'ai',
+            fireballs: [], // Added for multiplayer projectile sync
+            
+            init(type) {
+                this.type = type || 'ai';
+                this.passiveSpecialRegen = false;
+                this.fireballs = [];
+                
+                // Enhanced AI opponents with anime villain names
+                switch (GameState.difficulty) {
+                    case 'easy':
+                        this.speed = 2.5;
+                        this.maxHealth = 80;
+                        this.maxSpecialMeter = 100;
+                        this.name = "Kabuto";
+                        this.color = '#808080';
+                        this.characterType = 'ai_easy';
+                        break;
+                    case 'hard':
+                        this.speed = 4;
+                        this.maxHealth = 120;
+                        this.maxSpecialMeter = 100;
+                        this.name = "Madara";
+                        this.color = '#B22222';
+                        this.characterType = 'ai_hard';
+                        break;
+                    case 'impossible':
+                        this.speed = 4.5;
+                        this.maxHealth = 150;
+                        this.maxSpecialMeter = 150;
+                        this.name = "All For One";
+                        this.color = '#4B0082';
+                        this.characterType = 'ai_impossible';
+                        break;
+                    case 'extreme':
+                        this.speed = 5.5;
+                        this.maxHealth = 250;
+                        this.maxSpecialMeter = 200;
+                        this.passiveSpecialRegen = true;
+                        this.name = "Beerus";
+                        this.color = '#8A2BE2';
+                        this.characterType = 'ai_extreme';
+                        break;
+                    case 'multiplayer':
+                        this.speed = 3;
+                        this.maxHealth = 100;
+                        this.maxSpecialMeter = 100;
+                        this.name = "Opponent";
+                        this.color = '#FF0000';
+                        this.characterType = 'multiplayer';
+                        break;
+                    case 'medium':
+                    default:
+                        this.speed = 3;
+                        this.maxHealth = 100;
+                        this.maxSpecialMeter = 100;
+                        this.name = "Frieza";
+                        this.color = '#9370DB';
+                        this.characterType = 'ai_medium';
+                }
+                
+                this.health = this.maxHealth;
+                
+                this.animations = {
+                    idle: { frames: 4, speed: 200 },
+                    walk: { frames: 6, speed: 100 },
+                    jump: { frames: 2, speed: 150 },
+                    punch: { frames: 3, speed: 80 },
+                    block: { frames: 1, speed: 100 },
+                    hurt: { frames: 2, speed: 150 },
+                    special: { frames: 4, speed: 100 },
+                    grab: { frames: 2, speed: 150 },
+                    thrown: { frames: 3, speed: 100 },
+                    grabbed: { frames: 1, speed: 100 }
+                };
+            },
+            
+            reset() {
+                this.health = this.maxHealth;
+                this.specialMeter = (GameState.difficulty === 'impossible' || GameState.difficulty === 'extreme') ? this.maxSpecialMeter : 0;
+                this.vy = 0;
+                this.vx = 0;
+                this.jumping = false;
+                this.attacking = false;
+                this.blocking = false;
+                this.grabbing = false;
+                this.grabbed = false;
+                this.thrown = false;
+                this.consecutiveHits = 0;
+                this.lowHealthWarned = false;
+                this.attackCooldown = 0;
+                this.specialAttackCooldown = 0;
+                this.grabCooldown = 0;
+                this.currentAnimation = 'idle';
+                this.animationFrame = 0;
+                this.comboCount = 0;
+                this.lastHitTime = 0;
+                this.invulnerable = 0;
+                this.aiEnabled = !GameState.isTraining;
+                this.aiState = 'IDLE';
+                this.aiStateTimer = 500;
+                this.spikes = [];
+                this.beamCharging = false;
+                this.beamActive = false;
+                this.beamTimer = 0;
+                this.comboStep = 0;
+                this.lastPlayerAction = null;
+                this.actionHistory = [];
+                this.fireballs = [];
+            },
+            
+            update(deltaTime) {
+                // --- FIREBASE MULTIPLAYER CODE SPACE (Enemy Control Bypass) ---
+                if (GameState.isMultiplayer) {
+                    // In multiplayer, the Enemy's state is entirely driven by Firebase data.
+                    
+                    if (this.thrown) {
+                        this.x += this.vx;
+                        this.vy += 0.5;
+                        this.y += this.vy;
+                        
+                        if (this.y > GAME_HEIGHT - GROUND_HEIGHT - 80) {
+                            this.y = GAME_HEIGHT - GROUND_HEIGHT - 80;
+                            this.vy = 0;
+                            this.vx = 0;
+                            this.thrown = false;
+                            this.invulnerable = 500;
+                            SoundManager.playSound('landing');
+                        }
+                        
+                        this.setAnimation('thrown');
+                        return;
+                    }
+                    
+                    // Update fireballs (projectiles from opponent)
+                    this.fireballs.forEach(f => {
+                        f.x += f.speed;
+                    });
+                    this.fireballs = this.fireballs.filter(f => f.x > 0 && f.x < GAME_WIDTH);
+
+                    // Animation updates (based on synced currentAnimation)
+                    const now = Date.now();
+                    if (now - this.lastAnimationUpdate > this.animations[this.currentAnimation].speed) {
+                        this.lastAnimationUpdate = now;
+                        this.animationFrame = (this.animationFrame + 1) % this.animations[this.currentAnimation].frames;
+                    }
+                    
+                    GameState.updateUI();
+                    return; // SKIP ALL AI/SINGLE PLAYER LOGIC BELOW
+                }
+                // --- END FIREBASE MULTIPLAYER CODE SPACE ---
+                
+                if (this.thrown) {
+                    this.x += this.vx;
+                    this.vy += 0.5;
+                    this.y += this.vy;
+                    
+                    if (this.y > GAME_HEIGHT - GROUND_HEIGHT - 80) {
+                        this.y = GAME_HEIGHT - GROUND_HEIGHT - 80;
+                        this.vy = 0;
+                        this.vx = 0;
+                        this.thrown = false;
+                        this.invulnerable = 500;
+                        SoundManager.playSound('landing');
+                    }
+                    
+                    this.setAnimation('thrown');
+                    return;
+                }
+                
+                if (this.grabbed) {
+                    this.setAnimation('grabbed');
+                    
+                    if (Player.facingRight) {
+                        this.x = Player.x + Player.width;
+                    } else {
+                        this.x = Player.x - this.width;
+                    }
+                    
+                    this.y = Player.y;
+                    this.facingRight = !Player.facingRight;
+                    return;
+                }
+                
+                if (this.invulnerable > 0) {
+                    this.invulnerable -= deltaTime;
+                }
+                
+                // Track player actions for adaptive AI
+                if (Player.attacking) {
+                    this.lastPlayerAction = 'attack';
+                    this.actionHistory.push('attack');
+                } else if (Player.blocking) {
+                    this.lastPlayerAction = 'block';
+                    this.actionHistory.push('block');
+                } else if (Player.jumping) {
+                    this.lastPlayerAction = 'jump';
+                    this.actionHistory.push('jump');
+                }
+                
+                // Keep only the last 5 actions
+                if (this.actionHistory.length > 5) {
+                    this.actionHistory.shift();
+                }
+                
+                if (this.aiEnabled && !GameState.isMultiplayer) {
+                    this.aiStateTimer -= deltaTime;
+                    
+                    if (this.passiveSpecialRegen) {
+                        this.specialMeter = Math.min(this.maxSpecialMeter, this.specialMeter + 0.2);
+                    }
+                    
+                    if (this.aiStateTimer <= 0) {
+                        this.makeAIDecision();
+                    }
+                    
+                    this.executeAIState(deltaTime);
+                }
+                
+                // Cooldowns
+                if (this.attackCooldown > 0) this.attackCooldown -= deltaTime;
+                if (this.specialAttackCooldown > 0) this.specialAttackCooldown -= deltaTime;
+                if (this.grabCooldown > 0) this.grabCooldown -= deltaTime;
+                
+                if (this.attacking && this.attackCooldown <= 0) {
+                    this.attacking = false;
+                }
+                
+                if (this.grabbing && this.grabCooldown <= 0) {
+                    this.grabbing = false;
+                }
+                
+                // Special attacks
+                this.updateSpikes(deltaTime);
+                this.updateBeam(deltaTime);
+                
+                // Physics
+                const wasInAir = this.y < GAME_HEIGHT - GROUND_HEIGHT - 80;
+                this.vy += 0.5;
+                this.y += this.vy;
+                
+                // Boundary checks
+                if (this.x < 0) this.x = 0;
+                if (this.x > GAME_WIDTH - this.width) this.x = GAME_WIDTH - this.width;
+                
+                if (this.y > GAME_HEIGHT - GROUND_HEIGHT - 80) {
+                    this.y = GAME_HEIGHT - GROUND_HEIGHT - 80;
+                    if (wasInAir && this.vy > 0) SoundManager.playSound('landing');
+                    this.vy = 0;
+                    this.jumping = false;
+                }
+                
+                // Animation updates
+                const now = Date.now();
+                if (now - this.lastAnimationUpdate > this.animations[this.currentAnimation].speed) {
+                    this.lastAnimationUpdate = now;
+                    this.animationFrame = (this.animationFrame + 1) % this.animations[this.currentAnimation].frames;
+                    
+                    if (this.currentAnimation === 'thrown' && this.animationFrame === 0) {
+                        this.thrown = false;
+                    }
+                }
+                
+                // No longer checking projectile collisions here for single player, it's moved to checkProjectileCollisions function.
+                
+                // Low health warning
+                if (this.health <= 25 && !this.lowHealthWarned) {
+                    SoundManager.playSound('lowHealth');
+                    this.lowHealthWarned = true;
+                }
+                
+                // Combo reset
+                if (now - this.lastHitTime > 2000) {
+                    this.comboCount = 0;
+                }
+                
+                GameState.updateUI();
+            },
+
+            makeAIDecision() {
+                const distance = this.getDistanceToPlayer();
+                const playerAction = this.getPlayerAction();
+                const incomingFireball = this.getIncomingFireball();
+                const difficulty = GameState.difficulty;
+                const playerPattern = this.analyzePlayerPattern();
+
+                // Extreme difficulty has special behaviors
+                if (difficulty === 'extreme') {
+                    // Prioritize power-ups
+                    const targetPowerUp = this.getNearestPowerUp();
+                    if (targetPowerUp) {
+                        this.setState('PURSUE_POWERUP', 1000, targetPowerUp);
+                        return;
+                    }
+                    
+                    // Counter player patterns
+                    if (playerPattern === 'aggressive') {
+                        if (distance < 100) {
+                            this.setState('DEFEND', 150);
+                            setTimeout(() => {
+                                if (this.aiState === 'DEFEND') {
+                                    this.setState('EXTREME_COMBO', 1000);
+                                }
+                            }, 100);
+                            return;
+                        }
+                    } else if (playerPattern === 'defensive') {
+                        if (distance < 120 && this.specialMeter > 60) {
+                            this.setState('GROUND_SHATTER', 600);
+                            return;
+                        }
+                    }
+                    
+                    // React to immediate threats
+                    if (playerAction.attacking && distance < 70 && this.invulnerable <= 0) {
+                        this.setState('DEFEND', 150);
+                        return;
+                    }
+                    
+                    if (incomingFireball) {
+                        this.setState('EVADE_JUMP', 500);
+                        return;
+                    }
+                    
+                    if (playerAction.blocking && distance < 50 && !Player.invulnerable) {
+                        this.setState('GRAB', 1500);
+                        return;
+                    }
+                    
+                    if (playerAction.vulnerable && distance < 120) {
+                        this.setState('EXTREME_COMBO', 1500);
+                        return;
+                    }
+                    
+                    // Use special attacks strategically
+                    const choice = Math.random();
+                    if (this.specialMeter > 150 && distance > 300 && choice < 0.3) {
+                        this.setState('BEAM_CHARGE', 800);
+                        return;
+                    }
+                    
+                    if (this.specialMeter > 80 && choice < 0.2) {
+                        this.setState('SHADOW_STEP', 500);
+                        return;
+                    }
+                    
+                    if (this.specialMeter > 60 && choice < 0.4 && this.spikes.length === 0) {
+                        this.setState('GROUND_SHATTER', 600);
+                        return;
+                    }
+                    
+                    // Default behavior
+                    this.setState('MAINTAIN_SPACING', 100);
+                    return;
+                }
+                
+                // Impossible difficulty
+                if (difficulty === 'impossible') {
+                    if (playerAction.attacking && distance < 70) {
+                        this.setState('DEFEND', 150);
+                        return;
+                    }
+                    
+                    if (incomingFireball) {
+                        this.setState('EVADE_JUMP', 500);
+                        return;
+                    }
+                    
+                    if (playerAction.blocking && distance < 50 && !Player.invulnerable) {
+                        this.setState('GRAB', 1500);
+                        return;
+                    }
+                    
+                    if (playerAction.vulnerable && distance < 120) {
+                        this.setState('PUNISH_COMBO', 1000);
+                        return;
+                    }
+                    
+                    if (distance > 60) {
+                        this.setState('APPROACH', 200);
+                    } else {
+                        this.setState(this.specialMeter > 50 ? 'SPECIAL_ATTACK' : 'PUNISH_COMBO', 1000);
+                    }
+                    return;
+                }
+                
+                // Adaptive AI for lower difficulties
+                const reactionChance = difficulty === 'hard' ? 0.9 : (difficulty === 'medium' ? 0.7 : 0.4);
+                const blockChance = difficulty === 'hard' ? 0.8 : (difficulty === 'medium' ? 0.6 : 0.3);
+                
+                // React to fireballs
+                if (incomingFireball && distance < 250 && Math.random() < reactionChance) {
+                    this.setState(Math.random() > 0.5 ? 'EVADE_JUMP' : 'DEFEND', 500);
+                    return;
+                }
+                
+                // Block attacks
+                if (playerAction.attacking && distance < 80 && Math.random() < blockChance) {
+                    this.setState('DEFEND', 400);
+                    return;
+                }
+                
+                // Punish vulnerable players
+                if (playerAction.vulnerable && distance < 100) {
+                    if (this.specialMeter >= 50 && difficulty !== 'easy' && Math.random() < 0.5) {
+                        this.setState('SPECIAL_ATTACK', 1000);
+                    } else {
+                        this.setState('ATTACK', 800);
+                    }
+                    return;
+                }
+                
+                // Movement decisions
+                if (distance > 150) {
+                    this.setState('APPROACH', 1000 + Math.random() * 500);
+                }
+                else if (distance < 70) {
+                    const choice = Math.random();
+                    if (choice < 0.5) {
+                        this.setState('ATTACK', 800);
+                    } else if (choice < 0.8 && difficulty !== 'easy') {
+                        if (!playerAction.attacking && !playerAction.jumping) {
+                            this.setState('GRAB', 1500);
+                        }
+                    } else {
+                        this.setState('REPOSITION', 500);
+                    }
+                } else {
+                    this.setState(Math.random() > 0.5 ? 'IDLE' : 'REPOSITION', 700);
+                }
+            },
+            
+            analyzePlayerPattern() {
+                if (this.actionHistory.length < 3) return 'neutral';
+                
+                const attackCount = this.actionHistory.filter(a => a === 'attack').length;
+                const blockCount = this.actionHistory.filter(a => a === 'block').length;
+                
+                if (attackCount / this.actionHistory.length > 0.7) {
+                    return 'aggressive';
+                } else if (blockCount / this.actionHistory.length > 0.5) {
+                    return 'defensive';
+                } else {
+                    return 'neutral';
+                }
+            },
+
+            executeAIState(deltaTime) {
+                this.blocking = false;
+                
+                switch (this.aiState) {
+                    case 'IDLE':
+                        this.setAnimation('idle');
+                        this.facePlayer();
+                        break;
+                        
+                    case 'APPROACH':
+                        if (this.x < Player.x) {
+                            this.x += this.speed;
+                        } else {
+                            this.x -= this.speed;
+                        }
+                        this.setAnimation('walk');
+                        this.facePlayer();
+                        break;
+                        
+                    case 'REPOSITION':
+                        if (this.x < Player.x) {
+                            this.x -= this.speed * 0.7;
+                        } else {
+                            this.x += this.speed * 0.7;
+                        }
+                        this.setAnimation('walk');
+                        this.facePlayer();
+                        break;
+                        
+                    case 'DEFEND':
+                        this.blocking = true;
+                        this.setAnimation('block');
+                        this.facePlayer();
+                        break;
+                        
+                    case 'EVADE_JUMP':
+                        if (!this.jumping) {
+                            this.vy = -12;
+                            this.jumping = true;
+                            SoundManager.playSound('jump');
+                            this.setAnimation('jump');
+                        }
+                        break;
+                        
+                    case 'ATTACK':
+                        this.facePlayer();
+                        if (!this.attacking && this.attackCooldown <= 0) {
+                            if (GameState.difficulty !== 'easy' && Math.random() > 0.4) {
+                                this.attack('punch');
+                                setTimeout(() => {
+                                    if (this.aiState === 'ATTACK') {
+                                        this.attack('kick');
+                                    }
+                                }, 250);
+                            } else {
+                                this.attack('punch');
+                            }
+                        }
+                        
+                        if (this.attackCooldown > 0) {
+                            this.setState('IDLE', this.attackCooldown);
+                        }
+                        break;
+                        
+                    case 'GRAB':
+                        this.facePlayer();
+                        if (!this.grabbing && this.grabCooldown <= 0) {
+                            this.grab();
+                        }
+                        this.setState('IDLE', this.grabCooldown);
+                        break;
+                        
+                    case 'SPECIAL_ATTACK':
+                        this.facePlayer();
+                        if (this.specialMeter >= 50 && (GameState.difficulty !== 'easy') && Math.random() > 0.5) {
+                            this.specialAttack('uppercut');
+                        } else if (this.specialMeter >= 40) {
+                            this.specialAttack('spinkick');
+                        }
+                        this.setState('IDLE', 1000);
+                        break;
+                        
+                    case 'PUNISH_COMBO':
+                        this.facePlayer();
+                        if (!this.attacking && this.attackCooldown <= 0) {
+                            this.attack('punch');
+                            setTimeout(() => {
+                                if (this.aiState === 'PUNISH_COMBO') {
+                                    if (this.specialMeter >= 40) {
+                                        this.specialAttack('spinkick');
+                                    } else {
+                                        this.attack('kick');
+                                    }
+                                }
+                            }, 200);
+                        }
+                        this.setState('IDLE', 1000);
+                        break;
+                        
+                    case 'MAINTAIN_SPACING':
+                        this.facePlayer();
+                        const optimalDist = 90;
+                        if (this.getDistanceToPlayer() > optimalDist) {
+                            this.x += this.facingRight ? this.speed : -this.speed;
+                            this.setAnimation('walk');
+                        } else {
+                            this.x -= this.facingRight ? this.speed : -this.speed;
+                            this.setAnimation('walk');
+                        }
+                        
+                        if (Math.random() < 0.05) {
+                            this.setState('EXTREME_COMBO', 1000);
+                            this.comboStep = 0;
+                        }
+                        break;
+                        
+                    case 'EXTREME_COMBO':
+                        this.extremeCombo();
+                        break;
+                        
+                    case 'BAIT':
+                        this.setAnimation('idle');
+                        this.facePlayer();
+                        break;
+                        
+                    case 'PURSUE_POWERUP':
+                        this.facePlayer();
+                        if (this.x < this.target.x) {
+                            this.x += this.speed;
+                        } else {
+                            this.x -= this.speed;
+                        }
+                        this.setAnimation('walk');
+                        break;
+                        
+                    case 'SHADOW_STEP':
+                        this.shadowStep();
+                        this.setState('EXTREME_COMBO', 100);
+                        this.comboStep = 0;
+                        break;
+                        
+                    case 'GROUND_SHATTER':
+                        this.groundShatter();
+                        this.setState('IDLE', 600);
+                        break;
+                        
+                    case 'BEAM_CHARGE':
+                        this.beamCharging = true;
+                        this.setAnimation('special');
+                        break;
+                        
+                    case 'BEAM_FIRE':
+                        this.beamActive = true;
+                        this.beamCharging = false;
+                        this.beamTimer = 300;
+                        this.setState('IDLE', 300);
+                        break;
+                }
+            },
+            
+            setState(newState, duration, target = null) {
+                if (this.aiState !== newState || ['EXTREME_COMBO', 'ATTACK', 'PUNISH_COMBO'].includes(newState)) {
+                    this.aiState = newState;
+                    this.target = target;
+                    
+                    // Adjust timing based on difficulty
+                    let d = 1.0;
+                    if (GameState.difficulty === 'easy') d = 1.5;
+                    if (GameState.difficulty === 'hard') d = 0.7;
+                    if (GameState.difficulty === 'impossible') d = 0.2;
+                    if (GameState.difficulty === 'extreme') d = 0.1;
+                    
+                    this.aiStateTimer = duration * d;
+                }
+            },
+            
+            getDistanceToPlayer() {
+                return Math.abs(this.x - Player.x);
+            },
+            
+            facePlayer() {
+                this.facingRight = (this.x < Player.x);
+            },
+            
+            getPlayerAction() {
+                const vulnerable = Player.attacking &&
+                                  (Player.animationFrame / Player.animations[Player.currentAnimation].frames) > 0.7;
+                
+                return {
+                    attacking: Player.attacking,
+                    jumping: Player.jumping,
+                    blocking: Player.blocking,
+                    vulnerable: vulnerable
+                };
+            },
+            
+            getIncomingFireball() {
+                for (const f of Player.fireballs) {
+                    const movingTowardEnemy = (f.speed > 0 && f.x < this.x) || (f.speed < 0 && f.x > this.x);
+                    if (movingTowardEnemy && Math.abs(f.x - this.x) < 300) {
+                        return f;
+                    }
+                }
+                return null;
+            },
+            
+            getNearestPowerUp() {
+                if (GameState.powerUps.length === 0) return null;
+                
+                let closest = null;
+                let minDistance = Infinity;
+                
+                for (const p of GameState.powerUps) {
+                    const distToAI = Math.abs(this.x - p.x);
+                    if (distToAI < minDistance) {
+                        minDistance = distToAI;
+                        closest = p;
+                    }
+                }
+                
+                const distToPlayer = Math.abs(Player.x - closest.x);
+                return (minDistance < distToPlayer + 50) ? closest : null;
+            },
+            
+            attack(type = 'punch') {
+                if (this.attacking || this.attackCooldown > 0) return;
+                
+                this.attacking = true;
+                this.attackCooldown = 400;
+                this.setAnimation('punch');
+                
+                const damage = type === 'kick' ? 12 : 10;
+                const range = type === 'kick' ? 60 : 50;
+                
+                SoundManager.playSound(type === 'kick' ? 'heavyPunch' : 'punch');
+                
+                if (this.getDistanceToPlayer() < range && Math.abs(this.y - Player.y) < 20) {
+                    if (Player.blocking) {
+                        Player.takeDamage(damage * 0.5, false);
+                        SoundManager.playSound('block');
+                    } else if (Player.grabbing) {
+                        Player.grabbing = false;
+                        Player.grabCooldown = 1000;
+                        SoundManager.playSound('hit');
+                    } else {
+                        const isCritical = Math.random() < 0.15 + (this.comboCount * 0.05);
+                        Player.takeDamage(isCritical ? damage * 1.5 : damage, isCritical);
+                        SoundManager.playSound(isCritical ? 'criticalHit' : 'hit');
+                        
+                        if (isCritical) {
+                            GameState.applyScreenShake(10);
+                        }
+                        
+                        this.comboCount++;
+                        this.lastHitTime = Date.now();
+                    }
+                    
+                    this.specialMeter = Math.min(this.maxSpecialMeter, this.specialMeter + 10);
+                } else {
+                    SoundManager.playSound('miss');
+                    this.comboCount = 0;
+                }
+            },
+            
+            specialAttack(type) {
+                if (this.attacking || this.specialAttackCooldown > 0) return;
+                
+                SoundManager.playSound('specialAttack');
+                this.specialAttackCooldown = 1200;
+                
+                switch (type) {
+                    case 'uppercut':
+                        if (this.specialMeter < 50) return;
+                        this.specialMeter -= 50;
+                        this.vy = -15;
+                        this.jumping = true;
+                        this.setAnimation('jump');
+                        
+                        setTimeout(() => {
+                            if (this.getDistanceToPlayer() < 60 && Player.y >= this.y - 80) {
+                                Player.takeDamage(25, true);
+                                Player.vy = -10;
+                                Player.jumping = true;
+                                SoundManager.playSound('criticalHit');
+                                this.specialMeter = Math.min(this.maxSpecialMeter, this.specialMeter + 15);
+                            }
+                        }, 100);
+                        break;
+                        
+                    case 'spinkick':
+                        if (this.specialMeter < 40) return;
+                        this.specialMeter -= 40;
+                        this.setAnimation('special');
+                        
+                        setTimeout(() => {
+                            if (this.getDistanceToPlayer() < 70) {
+                                Player.takeDamage(Player.blocking ? 10 : 20, false);
+                                this.specialMeter = Math.min(this.maxSpecialMeter, this.specialMeter + 10);
+                            }
+                        }, 150);
+                        break;
+                }
+            },
+            
+            grab() {
+                if (this.grabbing || this.grabCooldown > 0) return;
+                
+                this.grabbing = true;
+                this.grabCooldown = 1500;
+                this.setAnimation('grab');
+                SoundManager.playSound('grab');
+                
+                if (this.getDistanceToPlayer() < 40 && this.y === Player.y && !Player.blocking && !Player.jumping) {
+                    Player.grabbed = true;
+                    Player.grabCooldown = 1500;
+                    
+                    setTimeout(() => {
+                        if (this.grabbing && Player.grabbed) {
+                            Player.thrown = true;
+                            Player.grabbed = false;
+                            Player.vy = -8;
+                            Player.takeDamage(15, false);
+                            SoundManager.playSound('throw');
+                            
+                            if (this.facingRight) {
+                                Player.vx = 5;
+                                Player.x += 50;
+                            } else {
+                                Player.vx = -5;
+                                Player.x -= 50;
+                            }
+                        }
+                    }, 300);
+                }
+            },
+            
+            extremeCombo() {
+                if (this.specialAttackCooldown > 0 || this.attacking) return;
+                
+                this.specialAttackCooldown = 1500;
+                this.facePlayer();
+                
+                const rushDirection = this.facingRight ? 1 : -1;
+                
+                const sequence = [
+                    () => {
+                        this.x += rushDirection * 40;
+                        GameState.addParticles(this.x, this.y + this.height/2, 8, '#FFFFFF');
+                        if (this.getDistanceToPlayer() < 60) {
+                            Player.takeDamage(12, false);
+                        }
+                        SoundManager.playSound('punch');
+                    },
+                    () => {
+                        this.x += rushDirection * 40;
+                        GameState.addParticles(this.x, this.y + this.height/2, 8, '#FFFFFF');
+                        if (this.getDistanceToPlayer() < 60) {
+                            Player.takeDamage(12, false);
+                        }
+                        SoundManager.playSound('punch');
+                    },
+                    () => {
+                        if (this.specialMeter > 60) {
+                            this.groundShatter();
+                        } else {
+                            this.attack('kick');
+                        }
+                    }
+                ];
+                
+                if (this.comboStep < sequence.length) {
+                    setTimeout(sequence[this.comboStep], this.comboStep * 150);
+                }
+                
+                this.comboStep = (this.comboStep + 1);
+                
+                if (this.comboStep >= sequence.length) {
+                    this.comboStep = 0;
+                    this.setState('IDLE', 500);
+                }
+            },
+            
+            shadowStep() {
+                if (this.specialMeter < 80) return;
+                
+                this.specialMeter -= 80;
+                this.invulnerable = 500;
+                
+                GameState.addParticles(this.x + this.width / 2, this.y + this.height / 2, 25, '#4B0082');
+                SoundManager.playSound('dodge');
+                
+                this.x = Player.x + (Player.facingRight ? -50 : 50);
+                
+                GameState.addParticles(this.x + this.width / 2, this.y + this.height / 2, 25, '#4B0082');
+            },
+            
+            groundShatter() {
+                if (this.specialMeter < 60) return;
+                
+                this.specialMeter -= 60;
+                this.setAnimation('punch');
+                SoundManager.playSound('throw');
+                
+                for (let i = 0; i < 12; i++) {
+                    setTimeout(() => {
+                        const spikeX = this.x + (this.facingRight ? 50 : -50) + (i * (this.facingRight ? 60 : -60));
+                        this.spikes.push({
+                            x: spikeX,
+                            y: GAME_HEIGHT - GROUND_HEIGHT - 80,
+                            height: 0,
+                            lifetime: 400,
+                            damage: 18
+                        });
+                    }, i * 30);
+                }
+            },
+            
+            updateSpikes(deltaTime) {
+                for (let i = this.spikes.length - 1; i >= 0; i--) {
+                    const s = this.spikes[i];
+                    s.height = Math.min(50, s.height + 5);
+                    s.y = GAME_HEIGHT - GROUND_HEIGHT - 80 - s.height;
+                    s.lifetime -= deltaTime;
+                    
+                    if (GameState.checkCollision(Player.x, Player.y, Player.width, Player.height, s.x, s.y, 12, s.height)) {
+                        Player.takeDamage(s.damage, true);
+                        s.damage = 0;
+                    }
+                    
+                    if (s.lifetime <= 0) {
+                        this.spikes.splice(i, 1);
+                    }
+                }
+            },
+            
+            updateBeam(deltaTime) {
+                if (this.beamTimer > 0) {
+                    this.beamTimer -= deltaTime;
+                    
+                    if (GameState.checkCollision(Player.x, Player.y, Player.width, Player.height, 0, this.y + 10, GAME_WIDTH, this.height - 20)) {
+                        Player.takeDamage(3, true);
+                    }
+                } else {
+                    this.beamActive = false;
+                }
+                
+                if (this.beamCharging && this.aiState !== 'BEAM_CHARGE') {
+                    this.beamCharging = false;
+                }
+                
+                if (this.beamCharging && this.aiState === 'BEAM_CHARGE' && this.aiStateTimer <= 100) {
+                    if (this.specialMeter >= 150) {
+                        this.specialMeter -= 150;
+                        this.setState('BEAM_FIRE', 300);
+                    } else {
+                        this.setState('IDLE', 100);
+                    }
+                }
+            },
+            
+            takeDamage(amount, isCritical) {
+                if (this.invulnerable > 0) return;
+                
+                // Extreme difficulty has a counter mechanic
+                if (this.blocking && GameState.difficulty === 'extreme') {
+                    SoundManager.playSound('block');
+                    this.invulnerable = 200;
+                    this.setState('EXTREME_COMBO', 10);
+                    this.comboStep = 0;
+                    return;
+                }
+                
+                this.health -= amount;
+                this.specialMeter = Math.min(this.maxSpecialMeter, this.specialMeter + 8);
+                
+                this.setAnimation('hurt');
+                SoundManager.playSound('health');
+                
+                GameState.createHitSpark(this.x + this.width/2, this.y + 20);
+                GameState.addParticles(this.x + this.width/2, this.y + 20, 12, '#FF0000');
+                
+                this.setState('IDLE', 100);
+                this.comboStep = 0;
+                
+                if (isCritical) {
+                    const direction = this.x < Player.x ? -1 : 1;
+                    this.x += direction * 30;
+                    GameState.applyScreenShake(10);
+                }
+                
+                this.invulnerable = 500;
+                
+                if (this.health <= 0) {
+                    this.health = 0;
+                    GameState.handleRoundEnd(true);
+                }
+                
+                GameState.updateUI();
+            },
+            
+            setAnimation(animation) {
+                if (this.currentAnimation !== animation) {
+                    this.currentAnimation = animation;
+                    this.animationFrame = 0;
+                    this.lastAnimationUpdate = Date.now();
+                }
+            },
+            
+            draw(ctx) {
+                const shakeX = Math.random() * GameState.screenShake - GameState.screenShake / 2;
+                const shakeY = Math.random() * GameState.screenShake - GameState.screenShake / 2;
+                
+                ctx.save();
+                ctx.translate(shakeX, shakeY);
+                
+                ctx.save();
+                if (!this.facingRight) {
+                    ctx.translate(this.x + this.width, 0);
+                    ctx.scale(-1, 1);
+                }
+                
+                const drawX = this.facingRight ? this.x : 0;
+                
+                // Enhanced AI character drawing
+                switch (this.characterType) {
+                    case 'ai_easy': // Kabuto
+                        this.drawKabuto(ctx, drawX);
+                        break;
+                    case 'ai_medium': // Frieza
+                        this.drawFrieza(ctx, drawX);
+                        break;
+                    case 'ai_hard': // Madara
+                        this.drawMadara(ctx, drawX);
+                        break;
+                    case 'ai_impossible': // All For One
+                        this.drawAllForOne(ctx, drawX);
+                        break;
+                    case 'ai_extreme': // Beerus
+                        this.drawBeerus(ctx, drawX);
+                        break;
+                    case 'multiplayer':
+                    default:
+                        this.drawDefault(ctx, drawX);
+                }
+                
+                ctx.restore();
+                
+                // Effects
+                this.drawEffects(ctx);
+                
+                // Spikes
+                this.spikes.forEach(s => {
+                    ctx.fillStyle = '#C8A2C8';
+                    ctx.strokeStyle = '#8B008B';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(s.x, s.y + s.height);
+                    ctx.lineTo(s.x + 12, s.y + s.height);
+                    ctx.lineTo(s.x + 6, s.y);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                });
+                
+                // Beam charging effect
+                if (this.beamCharging) {
+                    const chargeSize = (800 - this.aiStateTimer) / 800 * 35;
+                    ctx.fillStyle = 'rgba(255, 0, 255, 0.6)';
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width / 2, this.y + 20, chargeSize, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Beam effect
+                if (this.beamActive) {
+                    ctx.fillStyle = 'rgba(255, 0, 255, 0.8)';
+                    ctx.fillRect(0, this.y + 10, GAME_WIDTH, this.height - 20);
+                }
+                
+                // Fireballs/Projectiles (from opponent in multiplayer)
+                if (GameState.isMultiplayer) {
+                    this.fireballs.forEach(fireball => {
+                        ctx.fillStyle = fireball.color || '#FF9900';
+                        ctx.beginPath();
+                        ctx.arc(fireball.x, fireball.y, 12, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        const gradient = ctx.createRadialGradient(fireball.x, fireball.y, 0, fireball.x, fireball.y, 12);
+                        gradient.addColorStop(0, fireball.color || '#FF6600');
+                        gradient.addColorStop(1, 'rgba(255, 102, 0, 0)');
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        ctx.arc(fireball.x, fireball.y, 12, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+                
+                // Name and combo display
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.strokeText(this.name.toUpperCase(), this.x + this.width / 2, this.y - 35);
+                ctx.fillText(this.name.toUpperCase(), this.x + this.width / 2, this.y - 35);
+                
+                if (this.comboCount > 1) {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.font = 'bold 20px Arial';
+                    ctx.strokeText(`COMBO x${this.comboCount}`, this.x + this.width / 2, this.y - 10);
+                    ctx.fillText(`COMBO x${this.comboCount}`, this.x + this.width / 2, this.y - 10);
+                }
+                
+                ctx.restore();
+            },
+            
+            drawKabuto(ctx, drawX) {
+                // Body (Medical ninja outfit)
+                ctx.fillStyle = '#808080';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Arms
+                ctx.fillStyle = '#FFDBAC';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#333333';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Hair (Silver/grey)
+                ctx.fillStyle = '#C0C0C0';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 15, 18, 0, Math.PI);
+                ctx.fill();
+                
+                // Glasses
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 4, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 4, 0, Math.PI * 2);
+                ctx.moveTo(drawX + 24, this.y + 18);
+                ctx.lineTo(drawX + 26, this.y + 18);
+                ctx.stroke();
+                
+                // Eyes behind glasses
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+            },
+            
+            drawFrieza(ctx, drawX) {
+                // Body (Purple and white)
+                ctx.fillStyle = '#9370DB';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Chest armor
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(drawX + 12, this.y + 32, 26, 20);
+                
+                // Arms
+                ctx.fillStyle = '#DDA0DD';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#9370DB';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head
+                ctx.fillStyle = '#DDA0DD';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Horn-like protrusions
+                ctx.fillStyle = '#8B008B';
+                ctx.beginPath();
+                ctx.moveTo(drawX + 15, this.y + 10);
+                ctx.lineTo(drawX + 12, this.y + 5);
+                ctx.lineTo(drawX + 18, this.y + 8);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.moveTo(drawX + 35, this.y + 10);
+                ctx.lineTo(drawX + 38, this.y + 5);
+                ctx.lineTo(drawX + 32, this.y + 8);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Eyes
+                ctx.fillStyle = '#FF0000';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+            },
+            
+            drawMadara(ctx, drawX) {
+                // Body (Battle armor)
+                ctx.fillStyle = '#B22222';
+                ctx.fillRect(drawX + 8, this.y + 30, 34, 50);
+                
+                // Armor plates
+                ctx.fillStyle = '#8B0000';
+                ctx.fillRect(drawX + 10, this.y + 32, 30, 8);
+                ctx.fillRect(drawX + 10, this.y + 45, 30, 8);
+                
+                // Arms
+                ctx.fillStyle = '#FFDBAC';
+                ctx.fillRect(drawX + 3, this.y + 35, 10, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 10, 25);
+                
+                // Legs
+                ctx.fillStyle = '#654321';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Hair (Long black with spikes)
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 15, 20, 0, Math.PI);
+                ctx.fill();
+                
+                // Rinnegan eyes
+                ctx.fillStyle = '#9370DB';
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 4, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Ripple pattern in eyes
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(drawX + 20, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + 30, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.stroke();
+            },
+            
+            drawAllForOne(ctx, drawX) {
+                // Body (Dark suit)
+                ctx.fillStyle = '#4B0082';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Arms
+                ctx.fillStyle = '#2F2F2F';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#191970';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head (Masked)
+                ctx.fillStyle = '#800080';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 18, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mask details
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(drawX + 15, this.y + 15, 20, 10);
+                
+                // Eye slits
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(drawX + 18, this.y + 17, 4, 6);
+                ctx.fillRect(drawX + 28, this.y + 17, 4, 6);
+                
+                // Mouth area
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(drawX + 20, this.y + 26, 10, 4);
+            },
+            
+            drawBeerus(ctx, drawX) {
+                // Body (God of Destruction outfit)
+                ctx.fillStyle = '#8A2BE2';
+                ctx.fillRect(drawX + 10, this.y + 30, 30, 50);
+                
+                // Ornamental details
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(drawX + 12, this.y + 32, 26, 4);
+                ctx.fillRect(drawX + 12, this.y + 48, 26, 4);
+                
+                // Arms
+                ctx.fillStyle = '#9932CC';
+                ctx.fillRect(drawX + 5, this.y + 35, 8, 25);
+                ctx.fillRect(drawX + 37, this.y + 35, 8, 25);
+                
+                // Legs
+                ctx.fillStyle = '#8A2BE2';
+                ctx.fillRect(drawX + 15, this.y + 60, 8, 20);
+                ctx.fillRect(drawX + 27, this.y + 60, 8, 20);
+                
+                // Head (Cat-like)
+                ctx.fillStyle = '#9932CC';
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Cat ears
+                ctx.fillStyle = '#8A2BE2';
+                ctx.beginPath();
+                ctx.moveTo(drawX + 15, this.y + 10);
+                ctx.lineTo(drawX + 12, this.y + 5);
+                ctx.lineTo(drawX + 18, this.y + 8);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.moveTo(drawX + 35, this.y + 10);
+                ctx.lineTo(drawX + 38, this.y + 5);
+                ctx.lineTo(drawX + 32, this.y + 8);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Eyes (Sleepy/bored expression)
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(drawX + 18, this.y + 18);
+                ctx.lineTo(drawX + 22, this.y + 16);
+                ctx.moveTo(drawX + 28, this.y + 16);
+                ctx.lineTo(drawX + 32, this.y + 18);
+                ctx.stroke();
+                
+                // Mouth
+                ctx.beginPath();
+                ctx.arc(drawX + 25, this.y + 25, 2, 0, Math.PI);
+                ctx.stroke();
+            },
+            
+            drawDefault(ctx, drawX) {
+                // Default enemy drawing
+                ctx.fillStyle = this.color;
+                ctx.fillRect(drawX, this.y, this.width, this.height);
+                
+                // Simple head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.beginPath();
+                ctx.arc(drawX + this.width / 2, this.y + 20, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(drawX + this.width / 2 - 5, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.arc(drawX + this.width / 2 + 5, this.y + 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+            },
+            
+            drawEffects(ctx) {
+                // Blocking effect
+                if (this.blocking) {
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width / 2, this.y + this.height / 2, this.width / 2 + 20, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Attack effect
+                if (this.attacking) {
+                    ctx.fillStyle = 'rgba(255, 100, 100, 0.8)';
+                    const attackX = this.facingRight ? this.x + this.width : this.x - 20;
+                    ctx.fillRect(attackX, this.y + 20, 25, 25);
+                }
+                
+                // Grab effect
+                if (this.grabbing) {
+                    ctx.strokeStyle = 'rgba(255, 0, 0, 0.8)';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    const grabX = this.facingRight ? this.x + this.width + 30 : this.x - 30;
+                    ctx.arc(grabX, this.y + 30, 25, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                // Invulnerability effect
+                if (this.invulnerable > 0) {
+                    ctx.fillStyle = `rgba(255, 0, 0, ${0.3 * (this.invulnerable / 500)})`;
+                    ctx.fillRect(this.x - 5, this.y - 5, this.width + 10, this.height + 10);
+                }
+            }
+        };
+
+        // Input handling
+        const keys = {};
+        
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            e.preventDefault();
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+            e.preventDefault();
+        });
+        
+        // ====================================================================
+        // === FIREBASE MULTIPLAYER CODE SPACE (Projectile/Attack Collision) ===
+        // ====================================================================
+        
+        function checkProjectileCollisions() {
+            // Player's projectiles hit Enemy (In Multiplayer, we trust the remote health value)
+            Player.fireballs.forEach(fireball => {
+                if (GameState.checkCollision(fireball.x - 12, fireball.y - 12, 24, 24, Enemy.x, Enemy.y, Enemy.width, Enemy.height)) {
+                    // For single player: apply damage locally
+                    if (!GameState.isMultiplayer) {
+                        Enemy.takeDamage(fireball.damage, false);
+                    }
+                    // Destroy projectile locally
+                    fireball.lifetime = 0;
+                }
+            });
+            
+            // Opponent's projectiles hit Player (Only relevant in multiplayer where Enemy.fireballs are synced)
+            if (GameState.isMultiplayer) {
+                Enemy.fireballs.forEach(fireball => {
+                    if (GameState.checkCollision(fireball.x - 12, fireball.y - 12, 24, 24, Player.x, Player.y, Player.width, Player.height)) {
+                        Player.takeDamage(fireball.damage, false); // Apply damage locally
+                        fireball.lifetime = 0; // Destroy projectile locally
+                    }
+                });
+            } else {
+                // Single player: Enemy's projectiles are handled by Enemy.update
+            }
+        }
+        
+        // ====================================================================
+        // === END FIREBASE MULTIPLAYER CODE SPACE ===
+        // ====================================================================
+
+        // Game loop
+        let lastTime = 0;
+        
+        function gameLoop(currentTime) {
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            
+            if (GameState.gameStarted) {
+                Player.update(deltaTime);
+                Enemy.update(deltaTime);
+                GameState.updateParticles();
+                GameState.updatePowerUps();
+                GameState.resolveCollisions();
+                
+                checkProjectileCollisions(); // Centralized projectile collision check
+                
+                if (GameState.screenShake > 0) {
+                    GameState.screenShake = Math.max(0, GameState.screenShake - 1);
+                }
+            }
+            
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function draw() {
+            ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            
+            if (GameState.gameStarted) {
+                drawBackground();
+                drawParticles();
+                drawPowerUps();
+                Player.draw(ctx);
+                Enemy.draw(ctx);
+            }
+        }
+        
+        function drawBackground() {
+            const bg = GameState.backgrounds[GameState.currentBackground];
+            
+            // Sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT - GROUND_HEIGHT);
+            gradient.addColorStop(0, bg.color);
+            gradient.addColorStop(1, bg.detailColor);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT - GROUND_HEIGHT);
+            
+            // Ground
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(0, GAME_HEIGHT - GROUND_HEIGHT, GAME_WIDTH, GROUND_HEIGHT);
+            
+            // Ground details
+            ctx.fillStyle = '#A0522D';
+            for (let i = 0; i < GAME_WIDTH; i += 40) {
+                ctx.fillRect(i, GAME_HEIGHT - GROUND_HEIGHT + 10, 20, 5);
+            }
+            
+            // Background elements based on stage
+            switch (GameState.currentBackground) {
+                case 0: // Hidden Leaf Village
+                    drawTrees();
+                    break;
+                case 1: // Namek
+                    drawAlienLandscape();
+                    break;
+                case 2: // Uchiha Hideout
+                    drawMountains();
+                    break;
+                case 3: // City Z
+                    drawCityscape();
+                    break;
+                case 4: // Tournament Arena
+                    drawArena();
+                    break;
+            }
+        }
+        
+        function drawTrees() {
+            ctx.fillStyle = '#228B22';
+            for (let i = 0; i < 5; i++) {
+                const x = (GAME_WIDTH / 6) * (i + 1);
+                const y = GAME_HEIGHT - GROUND_HEIGHT - 60;
+                ctx.fillRect(x - 5, y, 10, 40);
+                ctx.beginPath();
+                ctx.arc(x, y, 20, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        function drawAlienLandscape() {
+            ctx.fillStyle = '#4682B4';
+            for (let i = 0; i < 3; i++) {
+                const x = (GAME_WIDTH / 4) * (i + 1);
+                const y = GAME_HEIGHT - GROUND_HEIGHT - 80;
+                ctx.beginPath();
+                ctx.arc(x, y, 30, 0, Math.PI);
+                ctx.fill();
+            }
+        }
+        
+        function drawMountains() {
+            ctx.fillStyle = '#2F4F4F';
+            ctx.beginPath();
+            ctx.moveTo(0, GAME_HEIGHT - GROUND_HEIGHT);
+            ctx.lineTo(GAME_WIDTH / 4, GAME_HEIGHT - GROUND_HEIGHT - 100);
+            ctx.lineTo(GAME_WIDTH / 2, GAME_HEIGHT - GROUND_HEIGHT - 60);
+            ctx.lineTo(3 * GAME_WIDTH / 4, GAME_HEIGHT - GROUND_HEIGHT - 120);
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT - GROUND_HEIGHT - 40);
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT - GROUND_HEIGHT);
+            ctx.closePath();
+            ctx.fill();
+        }
+        
+        function drawCityscape() {
+            ctx.fillStyle = '#FFD700';
+            for (let i = 0; i < 8; i++) {
+                const x = (GAME_WIDTH / 9) * (i + 1);
+                const height = 40 + Math.random() * 80;
+                const y = GAME_HEIGHT - GROUND_HEIGHT - height;
+                ctx.fillRect(x - 15, y, 30, height);
+                
+                // Windows
+                ctx.fillStyle = '#FFA500';
+                for (let j = 0; j < Math.floor(height / 20); j++) {
+                    ctx.fillRect(x - 10, y + j * 20 + 5, 5, 5);
+                    ctx.fillRect(x + 5, y + j * 20 + 5, 5, 5);
+                }
+                ctx.fillStyle = '#FFD700';
+            }
+        }
+        
+        function drawArena() {
+            ctx.fillStyle = '#800020';
+            ctx.fillRect(0, GAME_HEIGHT - GROUND_HEIGHT - 20, GAME_WIDTH, 20);
+            
+            // Pillars
+            ctx.fillStyle = '#B22222';
+            for (let i = 0; i < 4; i++) {
+                const x = (GAME_WIDTH / 5) * (i + 1);
+                ctx.fillRect(x - 10, GAME_HEIGHT - GROUND_HEIGHT - 100, 20, 80);
+            }
+        }
+        
+        function drawParticles() {
+            GameState.particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 80;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            });
+        }
+        
+        function drawPowerUps() {
+            GameState.powerUps.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.width, p.height);
+                
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(p.type === 'health' ? '+' : '⚡', p.x + p.width / 2, p.y + p.height / 2 + 4);
+            });
+        }
+        
+        // Initialize everything
+        SoundManager.init();
+        GameState.init();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
